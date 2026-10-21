@@ -18,7 +18,7 @@ export function viewDebrief() {
     ? `${fmt(lm.t)}${lm.counts ? ` · gemeldet ${['I', 'II', 'III', 'ex'].map((k) => `${lm.counts[k] ?? 0} ${SK[k].color}`).join(' / ')} · tatsächlich ${['I', 'II', 'III', 'ex'].map((k) => `${lm.truth[k] ?? 0} ${SK[k].color}`).join(' / ')}` : ''}`
     : 'keine';
   const backView = ex.mode === 'trainer' ? 'trainer' : 'home';
-  return `${topbar({ title: 'Auswertung', sub: esc(ex.title), left: `<button class="iconbtn" data-act="go" data-view="${backView}" aria-label="Zurück">${icon.back}</button>`, right: `<button class="btn sm" data-act="print">Drucken</button>` })}
+  return `${topbar({ title: 'Auswertung', sub: esc(ex.title), left: `<button class="iconbtn" data-act="go" data-view="${backView}" aria-label="Zurück">${icon.back}</button>`, right: window.DPS_PREVIEW ? '' : `<button class="btn sm" data-act="print">Drucken</button>` })}
   <main class="wrap stack-lg">
     ${S.debrief.only && S.debrief.only.length < ex.patients.length ? `<div class="notice">Ausgewertet: ${S.debrief.only.length} von ${ex.patients.length} Patienten (nur eingelesene Geräte).</div>` : ''}
     <section class="tiles">
@@ -51,7 +51,7 @@ export function viewDebrief() {
     </section>
     <section class="row no-print">
       ${ex.mode === 'solo' ? `<button class="btn primary" data-act="again">Gleiche Übung noch einmal</button>` : ''}
-      <button class="btn" data-act="exportJson">Daten exportieren (JSON)</button>
+      ${window.DPS_PREVIEW ? '' : `<button class="btn" data-act="exportJson">Daten exportieren (JSON)</button>`}
       <button class="btn ghost" data-act="home">Zur Startseite</button>
     </section>
   </main>`;

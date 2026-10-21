@@ -13,6 +13,7 @@ export function viewHome() {
   const modeLabel = { solo: 'Training', trainer: 'Übungsleitung', device: 'Patientengerät' };
   return `${topbar({ title: 'DPS Sanitätsdienst', sub: 'Dynamische Patientensimulation', right: `<button class="btn ghost sm" data-act="go" data-view="help">Anleitung</button>` })}
   <main class="wrap narrow stack-lg">
+    ${window.DPS_PREVIEW ? `<div class="notice"><b>Vorschau.</b> Das Training auf einem Gerät funktioniert hier vollständig. Für Gruppenübungen mit QR-Links, Offline-Betrieb und Drucken die App über GitHub Pages öffnen (siehe README im Repository).</div>` : ''}
     <section class="hero">
       <span class="label">Training für Sanitätskräfte</span>
       <h1>Patienten, die sich verändern.</h1>

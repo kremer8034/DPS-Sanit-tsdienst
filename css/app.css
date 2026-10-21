@@ -122,8 +122,8 @@ a { color: var(--accent); }
 .topbar-in {
   max-width: 1200px;
   margin: 0 auto;
-  padding-left: max(12px, env(safe-area-inset-left, 0px));
-  padding-right: max(12px, env(safe-area-inset-right, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
   padding-block: 8px;
   display: flex;
   align-items: center;
