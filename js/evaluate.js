@@ -1,0 +1,190 @@
+// Auswertung einer Übung: quantitative Indikatoren (Zeitpunkte, Zeitspannen,
+// Sichtungsgenauigkeit, verpasste Bedingungen) als Grundlage für das Debriefing.
+import { MEASURE, ITEMS, SK, SK_RANK } from './data/measures.js';
+import { trueCounts } from './engine.js';
+
+function skAt(sp, x) {
+  let s = sp.case.start;
+  for (const tr of sp.transitions) if (tr.t <= x) s = tr.to;
+  return sp.case.zustaende[s].sk;
+}
+
+export function triageVerdict(assigned, truth) {
+  if (assigned === truth) return 'richtig';
+  return SK_RANK[assigned] < SK_RANK[truth] ? 'unter' : 'ueber';
+}
+
+export function missingText(tokens) {
+  return tokens
+    .map((tok) =>
+      tok.startsWith('!')
+        ? `kein(e) ${MEASURE[tok.slice(1)]?.name || tok}`
+        : tok
+            .split('|')
+            .map((m) => MEASURE[m]?.name || m)
+            .join(' oder '),
+    )
+    .join(' · ');
+}
+
+// opts.only: nur diese Patientennummern auswerten (Übungsleitung: eingelesene Geräte)
+export function evaluate(ex, sim, opts = {}) {
+  const solo = ex.mode === 'solo';
+  const simPatients = opts.only ? sim.patients.filter((p) => opts.only.includes(p.no)) : sim.patients;
+  const patients = simPatients.map((sp) => {
+    const c = sp.case;
+    const startSk = c.zustaende[c.start].sk;
+    const endSk = sp.sk;
+    let outcome = 'gleich';
+    if (sp.state.dead && startSk !== 'ex') outcome = 'tot';
+    else if (startSk === 'ex') outcome = 'tot_initial';
+    else if (SK_RANK[endSk] > SK_RANK[startSk]) outcome = 'schlechter';
+    else if (SK_RANK[endSk] < SK_RANK[startSk]) outcome = 'besser';
+
+    const first = sp.triages[0] || null;
+    const triage = first
+      ? { sk: first.sk, t: first.t - sp.arrival, truth: skAt(sp, first.t), verdict: triageVerdict(first.sk, skAt(sp, first.t)) }
+      : null;
+    const last = sp.triage;
+    const lastTruth = last ? skAt(sp, sim.t) : null;
+
+    const done = sp.measures.filter((i) => !i.cancelled && i.done <= sim.t);
+    const kritisch = (c.kritisch || []).map((k) => {
+      const deadline = sp.arrival + (k.within != null ? k.within : k.phase * ex.phaseSec);
+      const hit = done.filter((i) => k.any.includes(i.m)).sort((a, b) => a.done - b.done)[0];
+      let status = 'fehlt';
+      if (hit) status = hit.done <= deadline ? 'ok' : 'spaet';
+      else if (sp.leftT != null && sp.leftT <= deadline && !k.any.includes('transport')) status = 'abtransport';
+      else if (sim.t < deadline && sp.status === 'aktiv') status = 'offen';
+      return { label: k.label, status, t: hit ? hit.done - sp.arrival : null, deadline: deadline - sp.arrival };
+    });
+
+    const schaedlich = [];
+    for (const s of c.schaedlich || []) {
+      for (const i of done.filter((x) => x.m === s.m)) {
+        let st = c.start;
+        for (const tr of sp.transitions) if (tr.t <= i.start) st = tr.to;
+        if (!s.states || s.states.includes(st)) {
+          schaedlich.push({ m: s.m, t: i.start - sp.arrival, hint: s.hint });
+          break;
+        }
+      }
+    }
+
+    const verpasst = sp.transitions
+      .filter((tr) => tr.missing.length)
+      .map((tr) => ({ phase: tr.phase, text: missingText(tr.missing), bad: tr.bad }));
+
+    const unit = sp.transport ? sim.units.find((u) => u.id === sp.transport.ev.u) : null;
+    const transport = sp.leftT != null
+      ? { t: sp.leftT - sp.arrival, unit: unit?.name || null, sk: skAt(sp, sp.leftT), unpassend: unit?.type === 'KTW' && skAt(sp, sp.leftT) === 'I' }
+      : null;
+
+    return {
+      no: sp.no,
+      caseId: sp.caseId,
+      titel: c.titel,
+      lernziel: c.lernziel,
+      startSk,
+      endSk,
+      dead: !!sp.state.dead,
+      status: sp.status,
+      outcome,
+      triage,
+      retriage: last && sp.triages.length > 1 ? { sk: last.sk, truth: lastTruth, verdict: triageVerdict(last.sk, lastTruth) } : null,
+      mstart: done.some((i) => i.m === 'mstart') ? done.find((i) => i.m === 'mstart').done - sp.arrival : null,
+      kritisch,
+      schaedlich,
+      verpasst,
+      transport,
+      timeline: sp.measures
+        .slice()
+        .sort((a, b) => a.start - b.start)
+        .map((i) => ({ t: i.start - sp.arrival, m: i.m, name: MEASURE[i.m].name, cancelled: i.cancelled, sk: i.ev.sk, h: i.ev.h, by: i.ev.by })),
+      phases: sp.transitions.map((tr) => ({ phase: tr.phase, from: c.zustaende[tr.from].sk, to: c.zustaende[tr.to].sk, dead: !!c.zustaende[tr.to].dead })),
+    };
+  });
+
+  const arrived = patients.filter((p) => sim.patients.find((s) => s.no === p.no).status !== 'wartet');
+  const triaged = arrived.filter((p) => p.triage);
+  const allTriagedAt = arrived.length && triaged.length === arrived.length
+    ? Math.max(...arrived.map((p) => sim.patients.find((s) => s.no === p.no).arrival + p.triage.t))
+    : null;
+
+  const firstIls = !solo ? null : sim.ils.filter((e) => e.t + 60 <= sim.t).sort((a, b) => a.t - b.t)[0] || null;
+  let lagemeldung = null;
+  if (firstIls) {
+    const at = firstIls.t + 60;
+    const truth = { I: 0, II: 0, III: 0, ex: 0 };
+    for (const sp of sim.patients) if (sp.arrival <= at) truth[skAt(sp, at)] = (truth[skAt(sp, at)] || 0) + 1;
+    lagemeldung = { t: firstIls.t, counts: firstIls.counts || null, req: firstIls.req || null, truth };
+  }
+
+  const helpers = (sim.helpers || []).map((h) => {
+    const avail = Math.max(1, sim.t - h.arriveT);
+    const busy = h.intervals.reduce((s, x) => s + Math.max(0, Math.min(x.to, sim.t) - Math.max(x.from, h.arriveT)), 0);
+    return { name: h.name, share: Math.min(1, busy / avail) };
+  });
+
+  const used = {};
+  for (const i of sim.instances) {
+    if (i.cancelled || !i.def.material) continue;
+    for (const [item, n] of Object.entries(i.def.material)) if (ITEMS[item].type === 'material') used[item] = (used[item] || 0) + n;
+  }
+
+  const count = (f) => patients.filter(f).length;
+  const summary = {
+    patients: patients.length,
+    tot: count((p) => p.outcome === 'tot'),
+    schlechter: count((p) => p.outcome === 'schlechter'),
+    besser: count((p) => p.outcome === 'besser'),
+    gleich: count((p) => p.outcome === 'gleich'),
+    transportiert: count((p) => p.transport),
+    unter: count((p) => p.triage?.verdict === 'unter'),
+    ueber: count((p) => p.triage?.verdict === 'ueber'),
+    richtig: count((p) => p.triage?.verdict === 'richtig'),
+    ungesichtet: arrived.length - triaged.length,
+    allTriagedAt,
+    lagemeldung,
+    schaedlich: patients.reduce((n, p) => n + p.schaedlich.length, 0),
+    kritischOk: patients.reduce((n, p) => n + p.kritisch.filter((k) => k.status === 'ok').length, 0),
+    kritischAll: patients.reduce((n, p) => n + p.kritisch.length, 0),
+  };
+
+  return { patients, summary, helpers, used, solo, truthNow: trueCounts(sim), pearls: pearls(summary, patients, solo) };
+}
+
+// Gesprächsimpulse nach PEARLS (Reaktion, Beschreibung, Analyse, Zusammenfassung),
+// gefüllt mit den Daten dieser Übung.
+function pearls(s, patients, solo) {
+  const analyse = [];
+  const worst = patients.filter((p) => p.outcome === 'tot' || p.outcome === 'schlechter');
+  for (const p of worst.slice(0, 3)) {
+    const v = p.verpasst[0];
+    analyse.push(`Patient ${p.no} hat sich verschlechtert${v ? ` (Ende Phase ${v.phase} fehlte: ${v.text})` : ''}. Was hat euch in dem Moment davon abgehalten?`);
+  }
+  if (s.unter) analyse.push(`${s.unter} Patient(en) wurden zu niedrig gesichtet. Welche mSTaRT-Kriterien waren schwer zu erheben?`);
+  if (s.ueber) analyse.push(`${s.ueber} Patient(en) wurden zu hoch gesichtet. Was hat die Übertriage ausgelöst, und was hat sie gekostet?`);
+  if (s.ungesichtet) analyse.push(`${s.ungesichtet} Patient(en) blieben ohne Sichtungskategorie. Wie habt ihr den Überblick organisiert?`);
+  if (solo && !s.lagemeldung) analyse.push('Es gab keine Lagemeldung an die ILS. Wann wäre der richtige Zeitpunkt gewesen?');
+  if (s.schaedlich) analyse.push(`Es gab ${s.schaedlich} problematische Maßnahme(n). Welche Information hätte geholfen?`);
+  const greens = patients.filter((p) => p.startSk === 'III' && SK_RANK[p.endSk] > 1);
+  if (greens.length) analyse.push(`Grün gestartete Patienten (${greens.map((p) => p.no).join(', ')}) wurden schlechter. Wie habt ihr nachgesichtet?`);
+  if (!analyse.length) analyse.push('Was hat besonders gut funktioniert, und wie lässt es sich in den Einsatz übertragen?');
+  return {
+    reaktion: ['Wie geht es euch nach der Übung?', 'Was ist euch als Erstes durch den Kopf gegangen?'],
+    beschreibung: ['Fasst kurz zusammen: Was war die Lage, was waren eure Prioritäten?', 'Welche Patienten hattet ihr als besonders kritisch eingeschätzt?'],
+    analyse,
+    zusammenfassung: ['Welche zwei Punkte nehmt ihr in den nächsten Einsatz mit?', 'Was macht ihr im zweiten Durchgang anders?'],
+  };
+}
+
+export const OUTCOME_LABEL = {
+  besser: 'gebessert',
+  gleich: 'unverändert',
+  schlechter: 'verschlechtert',
+  tot: 'verstorben',
+  tot_initial: 'tot aufgefunden',
+};
+
+export const SK_LABEL = (k) => SK[k]?.name || k;
