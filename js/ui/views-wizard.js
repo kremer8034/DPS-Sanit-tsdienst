@@ -1,5 +1,5 @@
 // Übung anlegen in vier Schritten: Szenario, Ablauf, Fahrzeuge, Prüfen.
-import { S } from './state.js';
+import { S, PDF_KARTEN } from './state.js';
 import { esc, icon } from './h.js';
 import { topbar, backBtn } from './views-run.js';
 import { SCENARIO } from '../data/scenarios.js';
@@ -113,7 +113,7 @@ function step4(f) {
       ${!plan.some((u) => u.when === 'start' && !u.min && u.seats) ? '<p class="bad small"><b>Kein besetztes Fahrzeug ist von Beginn an vor Ort.</b> Dann kann zu Beginn niemand etwas tun.</p>' : ''}
     </section>
     <section class="panel stack"><h2>Das brauchst du am Übungstag</h2><ul class="steps">
-      ${f.karten === 'ja' ? `<li>Patientenkarten 1 bis ${n}. Drucken kannst du sie nach dem Anlegen.</li>` : ''}
+      ${f.karten === 'ja' ? `<li>Patientenkarten 1 bis ${n}. Falls noch nicht gedruckt: <a href="${PDF_KARTEN}" target="_blank" rel="noopener">Druckdatei öffnen (PDF)</a>.</li>` : ''}
       <li>Beamer mit einem Computer, der ins Internet kommt</li><li>Ein Gerät für dich, am besten Tablet oder Laptop</li><li>Pro Person ein geladenes Handy</li>
       <li>Falls vorhanden: Funkgeräte auf dem Übungskanal und Westen für Führungsfunktionen</li></ul></section>
     ${load('pin') ? '' : `<section class="stack"><h2>Leitungscode</h2><label class="field"><span>Schützt Übungen und Lösungen</span><input id="pin" type="password" name="pin" autocomplete="current-password" required></label><p class="muted small">Wird auf diesem Gerät gemerkt.</p></section>`}`;

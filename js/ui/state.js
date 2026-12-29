@@ -32,6 +32,9 @@ export function toast(text, kind = '') {
   }, 3500);
 }
 
+export const PDF_KARTEN = 'druck/patientenkarten.pdf';
+export const VIDEO = 'einfuehrung/';
+
 export function baseUrl() {
   return location.href.replace(/[#?].*$/, '').replace(/index\.html$/, '');
 }

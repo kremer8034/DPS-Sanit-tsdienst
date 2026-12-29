@@ -19,6 +19,11 @@ Jeder Patient durchläuft fünf Phasen. Am Ende jeder Phase zählt, welche Maßn
 
 **Allein trainieren.** Eine ganze Lage auf einem Gerät, auch ohne Internet. Die Uhr hält an, wenn man die App verlässt.
 
+### Vor der Übung
+
+- **Patientenkarten:** [druck/patientenkarten.pdf](https://dps.alexkremer.click/druck/patientenkarten.pdf), Karten 1 bis 30 mit QR-Code, zwei je A4-Seite. Einmal drucken, für jede Übung verwendbar.
+- **Einführungsvideo:** <https://dps.alexkremer.click/einfuehrung/>, rund vier Minuten, für den Beamer oder zum Verschicken.
+
 ### Was der Beamer zeigt
 
 Während der Übung nur, was über Funk bekannt ist: Uhr, Durchsagen, Lagemeldungen, Fahrzeuge. Der Zustand der Patienten bleibt bewusst verborgen, denn den Überblick sollen sich die Teilnehmenden selbst erarbeiten. In der Nachbesprechung erscheinen keine Namen.
@@ -48,12 +53,15 @@ js/evaluate.js         Auswertung und PEARLS-Impulse
 js/data/               Fälle, Maßnahmen, Szenarien
 js/ui/                 Ansichten (run = Teilnehmende und Training, lead = Leitung, beamer)
 sw.js                  Offline-Zwischenspeicher
+druck/                 Patientenkarten als PDF
+einfuehrung/           Einführungsvideo mit eigener Seite
+tools/                 erzeugt Druckdatei und Video neu
 tests/                 npm test
 ```
 
 ### Installieren und aktualisieren
 
-`index.html`, `manifest.webmanifest`, `sw.js`, `.htaccess`, `robots.txt`, `api/`, `css/`, `icons/` und `js/` in das Verzeichnis der Domain legen. Bei jeder Aktualisierung `VERSION` in `sw.js` erhöhen.
+`index.html`, `manifest.webmanifest`, `sw.js`, `.htaccess`, `robots.txt`, `api/`, `css/`, `druck/`, `einfuehrung/`, `icons/` und `js/` in das Verzeichnis der Domain legen. Bei jeder Aktualisierung `VERSION` in `sw.js` erhöhen.
 
 Die Datenbank liegt in `dps-data/` im Heimatverzeichnis, also außerhalb des Webverzeichnisses, und bleibt bei Aktualisierungen erhalten. **Leitungscode setzen oder zurücksetzen:** Datei `dps-data/leitungscode.txt` mit dem Code anlegen. Der Server übernimmt ihn beim nächsten Zugriff, speichert nur einen Hash und löscht die Datei.
 

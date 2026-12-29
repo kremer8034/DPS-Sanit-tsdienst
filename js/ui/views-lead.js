@@ -1,5 +1,5 @@
 // Übungsleitung: Lobby, Live-Übersicht, Eingriffe, Beamer-Steuerung, Druckvorlagen.
-import { S, baseUrl } from './state.js';
+import { S, baseUrl, PDF_KARTEN } from './state.js';
 import { esc, fmt, fmtLeft, icon, qrSvg, skTag } from './h.js';
 import { topbar, backBtn, clockHtml, cd, unitRows, ilsText, runningBlock, shortName, helperName } from './views-run.js';
 import { runningOn, allPatients, trend } from '../engine.js';
@@ -187,7 +187,7 @@ export function viewKarten() {
   );
   return `${topbar({ title: 'Karten und Ablageplan', left: ex ? `<button class="iconbtn" data-act="go" data-view="lead" aria-label="Zurück">${icon.back}</button>` : backBtn(), right: `<button class="btn primary sm" data-act="print">Drucken</button>` })}
   <main class="wrap stack-lg">
-    <div class="no-print notice">Die Karten passen zu jeder Übung: einmal drucken, laminieren, immer wieder verwenden. Für eine Einklemmung die Karte zum Beispiel unter einen Stuhl legen.</div>
+    <div class="no-print notice stack"><p><b>Fertige Druckdatei:</b> Karten 1 bis 30, zwei große Karten je A4-Seite. Sie passen zu jeder Übung: einmal drucken, laminieren, immer wieder verwenden. Für eine Einklemmung die Karte zum Beispiel unter einen Stuhl legen.</p><div class="row"><a class="btn primary" href="${PDF_KARTEN}" target="_blank" rel="noopener">${icon.qr} Patientenkarten öffnen (PDF)</a></div><p class="muted small">„Drucken“ oben rechts druckt ${ex ? 'den Ablageplan und ' : ''}kleine Karten, vier je Seite.</p></div>
     <label class="field no-print"><span>Anzahl Karten</span><input type="number" min="1" max="60" value="${n}" data-change="cards" inputmode="numeric"></label>
     ${ex ? `<section class="stack"><h2>Ablageplan: ${esc(ex.title)}</h2><p class="muted">Nur für die Übungsleitung.</p>${placementTable(ex)}</section>` : ''}
     <section class="patcards ${ex ? 'pbreak' : ''}">${cards.join('')}</section>

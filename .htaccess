@@ -1,6 +1,8 @@
 # Für den Betrieb auf Apache/LiteSpeed (z. B. Hostinger).
 AddType application/manifest+json .webmanifest
 AddType text/javascript .js
+AddType text/vtt .vtt
+AddType video/mp4 .mp4
 AddDefaultCharset utf-8
 
 # App-Dateien immer beim Server prüfen, damit Updates sofort ankommen.

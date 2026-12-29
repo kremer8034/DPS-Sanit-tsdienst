@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>So läuft die Übung – Einführungsvideo</title>
+  <meta name="description" content="Einführung für alle, die bei einer Übung mitmachen. Nur für den Dienstgebrauch.">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="theme-color" content="#15202b">
+  <meta property="og:title" content="So läuft die Übung – Einführungsvideo">
+  <meta property="og:description" content="Vier Minuten: anmelden, Patienten versorgen, funken.">
+  <meta property="og:image" content="https://dps.alexkremer.click/einfuehrung/titelbild.jpg">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/app.css">
+  <style>
+    video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; display: block; }
+    .film { max-width: 1100px; }
+    ol { padding-left: 1.3em; display: grid; gap: 6px; }
+  </style>
+</head>
+<body>
+  <main class="wrap film stack-lg">
+    <h1>So läuft die Übung</h1>
+    <video id="v" controls playsinline preload="metadata" poster="titelbild.jpg">
+      <source src="einfuehrung.mp4" type="video/mp4">
+      <track kind="captions" src="einfuehrung.vtt" srclang="de" label="Untertitel">
+    </video>
+    <div class="row">
+      <button class="btn primary" id="voll">Im Vollbild abspielen</button>
+      <a class="btn" href="einfuehrung.mp4" download="So-laeuft-die-Uebung.mp4">Video herunterladen</a>
+      <button class="btn" id="teilen">Link verschicken</button>
+      <a class="btn" href="../">Zur App</a>
+    </div>
+    <p id="info" class="muted small" role="status"></p>
+    <section class="panel stack">
+      <h2>Das Wichtigste</h2>
+      <ol>
+        <li><b>Anmelden:</b> QR-Code am Beamer scannen, Vorname und Qualifikation eintragen. Warten, bis euer Fahrzeug da ist.</li>
+        <li><b>Zur Patientenkarte gehen</b> und sie in der App scannen oder die Nummer eintippen.</li>
+        <li><b>1. Minute mit x, 10 für 10, dann ABCDE.</b> Jede Maßnahme dauert, so lange seid ihr gebunden.</li>
+        <li><b>Früh funken,</b> sichten und übergeben. Ohne Lagemeldung kommt keine Verstärkung.</li>
+        <li><b>Immer wieder nachschauen.</b> Patienten verändern sich.</li>
+      </ol>
+      <p><b>Ein echter Notfall beendet die Übung sofort.</b></p>
+    </section>
+    <p class="muted small">Nur für den Dienstgebrauch. Die Stimme im Video ist computergeneriert.</p>
+  </main>
+  <script>
+    const v = document.getElementById('v');
+    const info = document.getElementById('info');
+    document.getElementById('voll').onclick = async () => {
+      try {
+        if (v.requestFullscreen) await v.requestFullscreen();
+        else v.webkitEnterFullscreen?.();
+      } catch { /* dann eben ohne Vollbild */ }
+      v.play();
+    };
+    document.getElementById('teilen').onclick = async () => {
+      const url = location.href.replace(/[#?].*$/, '');
+      try {
+        if (navigator.share) await navigator.share({ title: document.title, url });
+        else {
+          await navigator.clipboard.writeText(url);
+          info.textContent = 'Der Link ist kopiert.';
+        }
+      } catch (e) {
+        if (e.name !== 'AbortError') info.textContent = url;
+      }
+    };
+  </script>
+</body>
+</html>

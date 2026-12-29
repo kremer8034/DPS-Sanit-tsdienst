@@ -1,5 +1,5 @@
 // Startseite, Training einrichten, Live-Übung einrichten, Beitreten.
-import { S } from './state.js';
+import { S, PDF_KARTEN, VIDEO } from './state.js';
 import { esc, icon } from './h.js';
 import { topbar, backBtn } from './views-run.js';
 import { SCENARIOS } from '../data/scenarios.js';
@@ -38,6 +38,7 @@ export function viewHome() {
       </div></section>`
         : ''
     }
+    ${preview ? '' : `<section class="stack"><span class="label">Vor der Übung</span><div class="row"><a class="btn" href="${VIDEO}">${icon.play} Einführungsvideo</a><a class="btn" href="${PDF_KARTEN}" target="_blank" rel="noopener">${icon.qr} Patientenkarten drucken (PDF)</a></div></section>`}
     <section class="row"><button class="btn" data-act="go" data-view="help">Anleitung</button>${preview ? '' : `<button class="btn" data-act="sheet" data-type="beamer">${icon.screen} Beamer-Ansicht öffnen</button><button class="btn" data-act="library">Fallbibliothek</button>`}</section>
     <p class="muted small"><b>Nur für den Dienstgebrauch.</b> Alle Fälle sind Übungsfälle. Vor dem Einsatz von der Ausbildungsleitung bzw. ärztlich prüfen lassen.</p>
   </main>`;
