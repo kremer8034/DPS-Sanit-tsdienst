@@ -1,6 +1,6 @@
 // Offline-Betrieb: App-Dateien werden beim ersten Aufruf zwischengespeichert.
 // Bei jeder Änderung an den Dateien VERSION erhöhen.
-const VERSION = 'dps-v11';
+const VERSION = 'dps-v12';
 const FILES = [
   './',
   'index.html',
@@ -11,6 +11,7 @@ const FILES = [
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
   'icons/apple-touch-icon.png',
+  'icons/video-startbild.jpg',
   'js/app.js',
   'js/engine.js',
   'js/evaluate.js',

@@ -531,6 +531,27 @@ const A = {
   },
   library: () => (load('pin') ? go('library') : openSheet({ type: 'pin' })),
   libCase: (d) => openSheet({ type: 'case', html: caseDetailHtml(d.id) }),
+  // Einführungsvideo gleich auf der Startseite abspielen, danach wieder das Titelbild zeigen
+  film: (d, knopf) => {
+    const v = document.getElementById('film');
+    const zeigen = (an) => {
+      knopf.hidden = an;
+      v.controls = an;
+    };
+    v.onended = () => {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      zeigen(false);
+      v.load();
+    };
+    v.onerror = () => {
+      zeigen(false);
+      toast('Das Video lässt sich gerade nicht laden. Es braucht Internet.');
+    };
+    zeigen(true);
+    if (v.error) v.load();
+    v.play().catch(() => {});
+    v.focus({ preventScroll: true });
+  },
   scan: () => {
     openSheet({ type: 'scan' });
     startScan();

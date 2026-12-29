@@ -37,7 +37,14 @@ export function viewHome() {
     }
     ${weg('solo', icon.person, 'Allein trainieren', 'Geht auch ohne Internet')}
     ${preview ? '' : weg('lead-setup', icon.people, 'Übung leiten', 'Planen, Beamer, Karten')}
-    <div class="neu-hier">${preview ? '' : `<a class="btn" href="${VIDEO}">${icon.play} Video</a>`}<button class="btn" data-act="go" data-view="help">${icon.info} Anleitung</button></div>
+    <div class="neu-hier">
+      ${
+        preview
+          ? ''
+          : `<section class="film" aria-label="Einführungsvideo"><video id="film" playsinline preload="none" poster="icons/video-startbild.jpg" src="${VIDEO}einfuehrung.mp4"><track kind="captions" src="${VIDEO}einfuehrung.vtt" srclang="de" label="Untertitel"></video>
+        <button class="film-start" data-act="film" aria-label="Einführungsvideo abspielen, 4 Minuten"><span>${icon.play} Abspielen · 4 min</span></button></section>`
+      }
+      <button class="btn" data-act="go" data-view="help">${icon.info} Anleitung zum Nachlesen</button></div>
     ${frueher.length ? `<details class="more"><summary>Frühere Übungen (${frueher.length})</summary><div class="units in">${frueher.join('')}</div></details>` : ''}
     <p class="muted small"><b>Nur für den Dienstgebrauch.</b> Alle Fälle sind Übungsfälle. Vor dem Einsatz von der Ausbildungsleitung bzw. ärztlich prüfen lassen.</p>
   </main>`;

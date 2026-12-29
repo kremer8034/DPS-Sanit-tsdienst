@@ -193,11 +193,20 @@ button.weg { flex-wrap: nowrap; }
 .mitmachen > .btn { margin-top: -4px; }
 .weg.zurueck { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .weg.zurueck > svg { color: inherit; }
-.neu-hier { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
+.neu-hier { display: grid; gap: 12px; }
+.film { position: relative; overflow: hidden; border-radius: 16px; background: #eceff4; box-shadow: var(--shadow); }
+.film::after { content: ''; position: absolute; inset: 0; border: 1px solid var(--line); border-radius: inherit; pointer-events: none; }
+.film video { display: block; width: 100%; aspect-ratio: 16 / 9; }
+.film-start { position: absolute; inset: 0; padding: 0; border: 0; background: none; border-radius: 16px; }
+.film-start[hidden] { display: none; }
+.film-start:focus-visible { outline-offset: -4px; }
+.film-start span { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 18px 8px 14px; border-radius: 999px; background: #b93c0a; color: #ffffff; font-weight: 700; }
+@media (max-width: 359px) { .film-start span { left: 8px; bottom: 6px; } }
+.film-start svg { width: 22px; height: 22px; fill: currentColor; }
 .werkzeug { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 20px; }
 .werkzeug .btn { flex-direction: column; gap: 4px; padding: 10px 4px; font-size: 0.85rem; line-height: 1.2; }
 @media (min-width: 700px) { .werkzeug .btn { flex-direction: row; gap: 8px; font-size: 0.95rem; } }
-@media (hover: hover) { button.weg:hover { border-color: var(--ink-2); } }
+@media (hover: hover) { button.weg:hover { border-color: var(--ink-2); } .film-start:hover span { filter: brightness(1.1); } }
 @media (min-width: 700px) { .start { padding-top: 40px; gap: 14px; } .weg { padding: 20px; } .start h1 { font-size: 2.1rem; margin-bottom: 10px; } }
 
 /* Formulare */
