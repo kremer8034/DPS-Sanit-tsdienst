@@ -44,6 +44,8 @@ export function qrSvg(text, ecc = 'M') {
 const I = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 export const icon = {
   back: I('<path d="M15 18l-6-6 6-6"/>'),
+  next: I('<path d="M9 6l6 6-6 6"/>'),
+  person: I('<circle cx="12" cy="8" r="3.6"/><path d="M5 20.5c0-3.9 3-6.5 7-6.5s7 2.6 7 6.5"/>'),
   menu: I('<circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>'),
   pause: I('<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>'),
   play: I('<path d="M7 5l12 7-12 7z"/>'),

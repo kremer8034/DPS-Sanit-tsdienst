@@ -3,6 +3,7 @@ import { S, onRender, render, toast } from './ui/state.js';
 import { esc, fmt, fmtLeft } from './ui/h.js';
 import { viewRun, runSheet, mstartHelp, rulesHelp, schemeHelp, isLive } from './ui/views-run.js';
 import { viewHome, viewSolo, viewJoin, soloForm } from './ui/views-setup.js';
+import { demoStart, demoActions } from './ui/demo.js';
 import { viewLeadSetup, leadForm, ensurePlan, lageOf } from './ui/views-wizard.js';
 import { viewLead, viewKarten, leadPatientSheet, joinUrl } from './ui/views-lead.js';
 import { viewBeamer, tickReplay } from './ui/views-beamer.js';
@@ -80,6 +81,7 @@ function doRender() {
   }
   if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
   shown = key;
+  if (S.view === 'home') demoStart();
   S.sig = S.sim && LIVE.includes(S.view) ? signature(S.sim) : null;
   document.title = LIVE.includes(S.view) && S.ex ? `${S.ex.title} – DPS` : 'DPS Sanitätsdienst';
 }
@@ -531,6 +533,7 @@ const A = {
   },
   library: () => (load('pin') ? go('library') : openSheet({ type: 'pin' })),
   libCase: (d) => openSheet({ type: 'case', html: caseDetailHtml(d.id) }),
+  ...demoActions,
   scan: () => {
     openSheet({ type: 'scan' });
     startScan();
@@ -806,7 +809,7 @@ async function startScan() {
     video.srcObject = stream;
     await video.play();
     const detect = await detector();
-    say('Karte ins Bild halten.');
+    say(S.view === 'home' ? 'QR-Code vom Beamer ins Bild halten.' : 'Karte ins Bild halten.');
     let working = false;
     scanTimer = setInterval(async () => {
       if (working || !video.videoWidth) return;
@@ -818,7 +821,7 @@ async function startScan() {
       openLink(text);
     }, 250);
   } catch {
-    say('Die Kamera ist nicht verfügbar. Bitte die Nummer der Karte eintippen.');
+    say(`Die Kamera ist nicht verfügbar. Bitte ${S.view === 'home' ? 'den Code' : 'die Nummer der Karte'} eintippen.`);
   }
 }
 
@@ -856,7 +859,7 @@ function stopScan() {
 function openLink(text) {
   const m = String(text).match(/#([kbp])=([A-Za-z0-9]+)/);
   if (!m) {
-    toast('Das ist keine Karte dieser App.');
+    toast('Dieser QR-Code gehört nicht zu dieser App.');
     return false;
   }
   if (m[1] === 'k') startJoin(m[2]);
