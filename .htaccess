@@ -10,6 +10,12 @@ AddDefaultCharset utf-8
 <IfModule mod_headers.c>
   # Nur für den Dienstgebrauch: nicht in Suchmaschinen aufnehmen
   Header set X-Robots-Tag "noindex, nofollow, noarchive"
+  # Schutzregeln für den Browser: nur eigene Skripte und Verbindungen, keine
+  # Einbettung in fremde Seiten, Kamera nur für diese App (Patientenkarten scannen)
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+  Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+  Header always set Referrer-Policy "same-origin"
+  Header always set X-Content-Type-Options "nosniff"
   <FilesMatch "\.(html|js|css|webmanifest)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>

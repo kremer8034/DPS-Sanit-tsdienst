@@ -71,6 +71,10 @@ Gespeichert werden Vor- oder Rufname, Fahrzeug, Qualifikation und das Übungspro
 
 Der Leitungscode schützt das Anlegen von Übungen und die Fallbibliothek vor neugierigen Blicken. Die Falldaten selbst stecken in der App, damit sie ohne Internet läuft. Wer technisch versiert ist, kann sie dort finden.
 
+### Sicherheit
+
+`.htaccess` erlaubt dem Browser nur Skripte und Verbindungen der eigenen Domain (Content-Security-Policy). Skripte gehören deshalb in eigene Dateien, nicht in die HTML-Seite. Fremde Module liegen in `js/vendor/`, die Version steht jeweils in der ersten Zeile.
+
 ### Entwickeln
 
 ```bash

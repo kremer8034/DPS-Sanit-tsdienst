@@ -1,4 +1,4 @@
-// qrcode-generator 1.4.4 (MIT, Kazuhiko Arase) – als ES-Modul eingebunden.
+// qrcode-generator 2.0.4 (MIT, Kazuhiko Arase) – als ES-Modul eingebunden.
 //---------------------------------------------------------------------
 //
 // QR Code Generator for JavaScript
@@ -723,7 +723,7 @@ var qrcode = function() {
       for (var row = 0; row < length; row++) {
         for (var col = 0; col < length; col++) {
           context.fillStyle = _this.isDark(row, col) ? 'black' : 'white';
-          context.fillRect(row * cellSize, col * cellSize, cellSize, cellSize);
+          context.fillRect(col * cellSize, row * cellSize, cellSize, cellSize);
         }
       }
     }
