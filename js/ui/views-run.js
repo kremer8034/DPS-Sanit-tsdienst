@@ -1,7 +1,7 @@
 // Übungsansicht für das Training auf einem Gerät und für Teilnehmende der Live-Übung.
 import { S } from './state.js';
 import { esc, fmt, fmtLeft, fmtDur, skTag, icon } from './h.js';
-import { MEASURES, MEASURE, CATEGORIES, FINDINGS, formatFinding, ITEMS, SK, levelRank } from '../data/measures.js';
+import { MEASURES, MEASURE, ABCDE, FINDINGS, formatFinding, ITEMS, SK, levelRank } from '../data/measures.js';
 import { UNIT_TYPES } from '../data/scenarios.js';
 import { canStart, canIls, runningOn, ILS_DUR, PHASES } from '../engine.js';
 import { L, isPending } from '../live.js';
@@ -368,8 +368,6 @@ function lageTab(ex, sim) {
 
 // ───────────── Dialoge der Übung ─────────────
 
-const TREAT = ['kreis', 'atem', 'lage', 'wund', 'erw'];
-
 function measureBtn(ex, sim, p, m) {
   const chk = canStart(ex, sim, p, m.id, { me: me() });
   const mat = m.material ? Object.keys(m.material).map((k) => ITEMS[k].name).join(', ') : '';
@@ -386,13 +384,20 @@ function maxLevel(ex, sim) {
 function actSheet(ex, sim, s) {
   const sp = sim.patients.find((p) => p.no === s.p);
   const ml = maxLevel(ex, sim);
-  const avail = (cat) => MEASURES.filter((m) => m.cat === cat && levelRank(m.level) <= ml);
-  if (s.g === 'diag') return `<h2>Patient ${s.p} untersuchen</h2><div class="mgrid">${avail('diag').map((m) => measureBtn(ex, sim, s.p, m)).join('')}</div>`;
-  if (s.g === 'treat')
-    return `<h2>Patient ${s.p} behandeln</h2>${TREAT.map((c) => [c, avail(c)])
-      .filter(([, ms]) => ms.length)
-      .map(([c, ms]) => `<section class="cat"><h3>${esc(CATEGORIES.find((x) => x.id === c).name)}</h3><div class="mgrid">${ms.map((m) => measureBtn(ex, sim, s.p, m)).join('')}</div></section>`)
-      .join('')}`;
+  if (s.g === 'diag' || s.g === 'treat') {
+    const diag = s.g === 'diag';
+    const list = MEASURES.filter((m) => m.abc && (m.cat === 'diag') === diag && levelRank(m.level) <= ml).sort((a, b) => a.rank - b.rank);
+    const pro = !diag && sim.helpers.some((h) => h.level === 'na') ? MEASURE.na_therapie : null;
+    const parts = ABCDE.map((x) => ({ ...x, ms: list.filter((m) => m.abc === x.id) })).filter((x) => x.ms.length || (diag && x.hint));
+    return `<div class="sheet-head"><h2>Patient ${s.p} ${diag ? 'untersuchen' : 'behandeln'}</h2>
+        <div class="abc" role="group" aria-label="Schnellauswahl nach ABCDE">${parts.map((x) => `<button data-act="abc" data-f="${x.id}" aria-pressed="${s.f === x.id}"><b>${x.id}</b><span>${x.short}</span></button>`).join('')}</div></div>
+      ${pro && !s.f ? `<section class="cat"><h3>Notärztin vor Ort</h3><div class="mgrid">${measureBtn(ex, sim, s.p, pro)}</div></section>` : ''}
+      ${parts
+        .filter((x) => !s.f || s.f === x.id)
+        .map((x) => `<section class="cat"><h3><b class="letter">${x.id}</b> ${esc(x.name)}</h3>${diag && x.hint ? `<p class="muted small">${esc(x.hint)}</p>` : ''}<div class="mgrid">${x.ms.map((m) => measureBtn(ex, sim, s.p, m)).join('')}</div></section>`)
+        .join('')}
+      ${s.f ? `<button class="btn block" data-act="abc" data-f="">Alle anzeigen</button>` : ''}`;
+  }
   if (s.g === 'sicht') {
     const chk = canStart(ex, sim, s.p, 'triage', { me: me() });
     const opts = ['I', 'II', 'III', 'ex'].concat(ml >= levelRank('na') ? ['IV'] : []);

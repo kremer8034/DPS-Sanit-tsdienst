@@ -75,7 +75,7 @@ export function viewHelp() {
     </section>
     <section class="prose">
       <h2>Mitmachen</h2>
-      <ol><li>QR-Code am Beamer mit der Handykamera scannen, Vornamen und Qualifikation eintragen. Dein Fahrzeug teilt dir die Leitung zu, oder du wählst es selbst.</li><li>Warten, bis dein Fahrzeug eintrifft. Den Funk hörst du schon mit.</li><li>Zu einer Patientenkarte gehen, scannen oder Nummer eintippen.</li><li>Untersuchen, behandeln, sichten, übergeben. Solange deine Uhr läuft, bist du gebunden.</li><li>Unter „Funk“ die Lagemeldung absetzen – sonst kommt keine Verstärkung. Der Funkspruch dauert ${ILS_DUR} Sekunden.</li></ol>
+      <ol><li>QR-Code am Beamer mit der Handykamera scannen, Vornamen und Qualifikation eintragen. Dein Fahrzeug teilt dir die Leitung zu, oder du wählst es selbst.</li><li>Warten, bis dein Fahrzeug eintrifft. Den Funk hörst du schon mit.</li><li>Zu einer Patientenkarte gehen, scannen oder Nummer eintippen.</li><li>Untersuchen, behandeln, sichten, übergeben. Untersuchungen und Maßnahmen sind nach ABCDE geordnet; ein Tipp auf den Buchstaben zeigt nur diesen Bereich. Solange deine Uhr läuft, bist du gebunden.</li><li>Unter „Funk“ die Lagemeldung absetzen – sonst kommt keine Verstärkung. Der Funkspruch dauert ${ILS_DUR} Sekunden.</li></ol>
     </section>
     <section class="prose">
       <h2>Eine Übung leiten</h2>

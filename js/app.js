@@ -53,7 +53,7 @@ function doRender() {
   }
   dirty = false;
   if (S.ex && LIVE.includes(S.view)) refreshSim();
-  const key = `${S.view}|${S.view === 'lead-setup' ? S.form.lead?.step : ''}|${S.tab}|${S.sel}|${S.sheet ? JSON.stringify([S.sheet.type, S.sheet.g, S.sheet.p]) : ''}`;
+  const key = `${S.view}|${S.view === 'lead-setup' ? S.form.lead?.step : ''}|${S.tab}|${S.sel}|${S.sheet ? JSON.stringify([S.sheet.type, S.sheet.g, S.sheet.p, S.sheet.f]) : ''}`;
   const same = key === shown;
   const scroll = {};
   for (const sel of ['.sheet', '.list', '.helpers', '.seg.scroll']) {
@@ -420,6 +420,7 @@ const A = {
     if (window.innerWidth < 920) window.scrollTo(0, 0);
   },
   act: (d) => openSheet({ type: 'act', g: d.g, p: +d.p }),
+  abc: (d) => openSheet({ ...S.sheet, f: S.sheet.f === d.f ? '' : d.f }),
   measure: (d) => startMeasure(+d.p, d.m),
   mate: (d) => startMeasure(S.sheet.p, S.sheet.m, { ...S.sheet.extra, mates: [d.id] }),
   triage: (d) => startMeasure(+d.p, 'triage', { sk: d.sk }),

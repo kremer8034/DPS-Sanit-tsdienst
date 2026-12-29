@@ -433,3 +433,10 @@ test('Auswertung je Besatzung: gemeinsam, erste Handlung, wer war wo', () => {
   assert.deepEqual(ev.patients[0].crews, ['KTW']);
   assert.ok(ev.pearls.analyse.some((x) => /nie eingetroffen/.test(x)));
 });
+
+test('ABCDE: Jede Untersuchung und Behandlung ist genau einem Buchstaben zugeordnet', () => {
+  for (const m of Object.values(MEASURE)) {
+    if (m.cat === 'sicht' || m.id === 'na_therapie') assert.equal(m.abc, undefined, m.id);
+    else assert.match(m.abc || '', /^[A-E]$/, m.id);
+  }
+});

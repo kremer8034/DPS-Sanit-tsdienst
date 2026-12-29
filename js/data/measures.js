@@ -21,6 +21,23 @@ export const CATEGORIES = [
   { id: 'erw', name: 'Erweiterte Maßnahmen' },
 ];
 
+// Ordnung der Maßnahmen am Patienten nach dem ABCDE-Schema.
+// hint: worauf man achtet, auch wenn es dafür keine eigene Maßnahme gibt.
+export const ABCDE = [
+  { id: 'A', name: 'Atemweg', short: 'Atemweg', hint: 'Den Atemweg beurteilst du am Lagebild: Spricht der Patient? Schnarcht oder brodelt er?' },
+  { id: 'B', name: 'Atmung und Beatmung', short: 'Atmung' },
+  { id: 'C', name: 'Kreislauf und Blutung', short: 'Kreislauf' },
+  { id: 'D', name: 'Bewusstsein und Neurologie', short: 'Neuro' },
+  { id: 'E', name: 'Ganzer Körper, Wunden, Wärme, Lagerung', short: 'Weiteres' },
+];
+const ABC_OF = {
+  A: ['atemwege', 'ssl', 'absaugen', 'guedel', 'stifneck'],
+  B: ['atmung', 'spo2', 'auskultation', 'okh', 'o2', 'beatmung', 'eigenmed'],
+  C: ['puls', 'rekap', 'rr', 'ekg', 'kompression', 'tourniquet', 'druckverband', 'hlw', 'aed', 'schocklage', 'beckenschlinge', 'ivzugang', 'infusion'],
+  D: ['bewusstsein', 'pupillen', 'bz', 'befast', 'glukose', 'betreuung'],
+  E: ['bodycheck', 'schmerz', 'temp', 'anamnese', 'wundversorgung', 'brandwunde', 'wasserkuehlung', 'waerme', 'schiene', 'vakuum', 'lagerung', 'kuehlen', 'hitzekuehlung', 'trinken'],
+};
+
 // type 'material' wird verbraucht, 'equip' ist wiederverwendbar und bleibt
 // an einer laufenden Maßnahme gebunden (z. B. O₂-Flasche), bis sie beendet wird.
 export const ITEMS = {
@@ -147,6 +164,7 @@ export const MEASURES = [
 ];
 
 export const MEASURE = Object.fromEntries(MEASURES.map((m) => [m.id, m]));
+for (const [k, ids] of Object.entries(ABC_OF)) ids.forEach((id, i) => Object.assign(MEASURE[id], { abc: k, rank: i }));
 
 // Sichtungskategorien. 'ex' = tot (keine Atmung nach Freimachen der Atemwege).
 export const SK = {
