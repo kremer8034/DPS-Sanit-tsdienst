@@ -1,6 +1,6 @@
 // Offline-Betrieb: App-Dateien werden beim ersten Aufruf zwischengespeichert.
 // Bei jeder Änderung an den Dateien VERSION erhöhen.
-const VERSION = 'dps-v1';
+const VERSION = 'dps-v2';
 const FILES = [
   './',
   'index.html',
@@ -40,19 +40,20 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Erst Netz (damit Updates ankommen), bei fehlendem Netz der Zwischenspeicher.
+// Erst Netz (damit Updates ankommen). Bei fehlendem Netz oder einer Fehlerantwort
+// (z. B. Bot-Prüfung des CDN mit 403) der Zwischenspeicher.
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  const cached = () => caches.match(e.request, { ignoreSearch: true });
   e.respondWith(
     fetch(e.request)
       .then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put(e.request, copy));
-        }
+        if (!res.ok) return cached().then((r) => r || res);
+        const copy = res.clone();
+        caches.open(VERSION).then((c) => c.put(e.request, copy));
         return res;
       })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('index.html'))),
+      .catch(() => cached().then((r) => r || caches.match('index.html'))),
   );
 });

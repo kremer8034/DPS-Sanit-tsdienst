@@ -39,7 +39,9 @@ Ein automatischer Test prüft jeden Zustand jedes Falls: Die hinterlegte Sichtun
 
 Die App besteht nur aus statischen Dateien (HTML, CSS, JavaScript-Module). Es gibt keinen Build-Schritt und keine Abhängigkeiten zur Laufzeit. Die QR-Bibliothek liegt in `js/vendor/`.
 
-**GitHub Pages (empfohlen):** Das Repository enthält einen Workflow, der bei jedem Push auf `main` die Tests ausführt und die App veröffentlicht. Dazu einmalig unter *Settings → Pages → Source* den Eintrag **GitHub Actions** wählen. Die App ist danach unter `https://<benutzer>.github.io/<repository>/` erreichbar. Auf dem Smartphone lässt sie sich über „Zum Startbildschirm hinzufügen“ wie eine App installieren und funktioniert dann auch ohne Netz.
+**GitHub Pages:** Das Repository enthält einen Workflow, der bei jedem Push auf `main` die Tests ausführt und die App veröffentlicht. Dazu einmalig unter *Settings → Pages → Source* den Eintrag **GitHub Actions** wählen. Die App ist danach unter `https://<benutzer>.github.io/<repository>/` erreichbar. Auf dem Smartphone lässt sie sich über „Zum Startbildschirm hinzufügen“ wie eine App installieren und funktioniert dann auch ohne Netz.
+
+**Eigener Webspace (z. B. Hostinger):** `index.html`, `manifest.webmanifest`, `sw.js`, `.htaccess` sowie die Ordner `js/`, `css/` und `icons/` in das Verzeichnis der Domain legen. So läuft die App unter <https://dps.alexkremer.click>. Bei jeder Aktualisierung `VERSION` in `sw.js` erhöhen.
 
 **Lokal testen:**
 
