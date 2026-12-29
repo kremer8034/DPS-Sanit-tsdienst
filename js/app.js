@@ -2,7 +2,8 @@
 import { S, onRender, render, toast } from './ui/state.js';
 import { esc, fmt, fmtLeft } from './ui/h.js';
 import { viewRun, runSheet, mstartHelp, rulesHelp, isLive } from './ui/views-run.js';
-import { viewHome, viewSolo, viewLeadSetup, viewJoin, soloForm, leadForm } from './ui/views-setup.js';
+import { viewHome, viewSolo, viewJoin, soloForm } from './ui/views-setup.js';
+import { viewLeadSetup, leadForm, ensurePlan, lageOf } from './ui/views-wizard.js';
 import { viewLead, viewKarten, leadPatientSheet, joinUrl } from './ui/views-lead.js';
 import { viewBeamer, tickReplay } from './ui/views-beamer.js';
 import { viewDebrief } from './ui/views-debrief.js';
@@ -10,6 +11,7 @@ import { viewLibrary, viewHelp, caseDetailHtml } from './ui/views-info.js';
 import { icon } from './ui/h.js';
 import { simulate, simTime, canStart, canIls, addEvent, runningOn, exerciseEnd } from './engine.js';
 import { createExercise, randomSetup, rid } from './exercise.js';
+import { TYPES, MAX_SEATS, planToUnits, autoAssign } from './plan.js';
 import { MEASURE } from './data/measures.js';
 import { saveExercise, loadExercise, deleteExercise, save, load, remove } from './store.js';
 import { signal, unlockAudio, setMuted, isMuted, keepAwake } from './sound.js';
@@ -39,18 +41,19 @@ function refreshSim() {
   if (S.ex) S.sim = simulate(S.ex, simTime(S.ex));
 }
 
+let dragging = false; // Person wird gerade auf ein Fahrzeug gezogen
 let pressing = false; // Finger liegt auf: Knopf nicht unter dem Finger austauschen
 let dirty = false;
 let shown = ''; // zuletzt gezeigte Ansicht samt Dialog
 
 function doRender() {
-  if (pressing) {
+  if (pressing || dragging) {
     dirty = true;
     return;
   }
   dirty = false;
   if (S.ex && LIVE.includes(S.view)) refreshSim();
-  const key = `${S.view}|${S.tab}|${S.sel}|${S.sheet ? JSON.stringify([S.sheet.type, S.sheet.g, S.sheet.p]) : ''}`;
+  const key = `${S.view}|${S.view === 'lead-setup' ? S.form.lead?.step : ''}|${S.tab}|${S.sel}|${S.sheet ? JSON.stringify([S.sheet.type, S.sheet.g, S.sheet.p]) : ''}`;
   const same = key === shown;
   const scroll = {};
   for (const sel of ['.sheet', '.list', '.helpers', '.seg.scroll']) {
@@ -58,7 +61,9 @@ function doRender() {
     if (el) scroll[sel] = [el.scrollTop, el.scrollLeft];
   }
   const open = new Set([...app.querySelectorAll('details[open] > summary')].map((x) => x.textContent.slice(0, 40)));
-  const fields = same ? [...app.querySelectorAll('input:not([type=radio]):not([type=checkbox]), select, textarea')].map((x) => [x.id, x.name, x.value]) : [];
+  // Noch nicht übernommene Eingaben überstehen das Neuzeichnen
+  const typed = (x) => (x.tagName === 'SELECT' ? x.selectedIndex > 0 && !x.options[x.selectedIndex].defaultSelected : x.value !== x.defaultValue);
+  const fields = same ? [...app.querySelectorAll('input:not([type=radio]):not([type=checkbox]), select, textarea')].filter(typed).map((x) => [x.id, x.name, x.value]) : [];
   const focus = same && document.activeElement?.id;
 
   app.innerHTML = (VIEWS[S.view] || viewHome)() + sheetHtml();
@@ -142,7 +147,7 @@ const editing = () => {
 // ───────────── Taktgeber ─────────────
 
 function tick() {
-  if (dirty && !pressing) doRender();
+  if (dirty && !pressing && !dragging) doRender();
   if (!S.ex || !LIVE.includes(S.view)) return;
   const prev = S.sim;
   const sim = simulate(S.ex, simTime(S.ex));
@@ -183,6 +188,17 @@ function announce(prev, sim) {
     signal('patient');
     if (player) toast('Die Übung beginnt.', 'accent');
     return;
+  }
+  if (live && player) {
+    const at = (s) => s.people.find((p) => p.pid === L.pid);
+    const [a, b] = [at(prev), at(sim)];
+    const u = b && sim.units.find((x) => x.id === b.unit);
+    if (a && b && a.unit !== b.unit) toast(u ? `Du gehörst jetzt zu ${u.name}.` : 'Du bist keinem Fahrzeug mehr zugeteilt.', 'accent');
+    const here = (s) => s.helpers.some((h) => h.pid === L.pid);
+    if (a && sim.started && !here(prev) && here(sim)) {
+      signal('patient');
+      toast('Ihr seid an der Einsatzstelle eingetroffen.', 'accent');
+    }
   }
   if (player) {
     const mine = (i) => !live || (i.ev.h || []).some((h) => h.split('~')[0] === L.pid);
@@ -274,7 +290,7 @@ async function openLive(code, role) {
     toast(e.message);
     return false;
   }
-  Object.assign(S, { sel: null, tab: 'pat', seen: {}, found: load(`found.${code}`, []) });
+  Object.assign(S, { sel: null, tab: 'pat', seen: {}, move: null, allUnits: false, found: load(`found.${code}`, []) });
   refreshSim();
   if (role === 'beamer') session('beam', code);
   else save('current', { live: code, role });
@@ -301,7 +317,7 @@ async function startJoin(raw) {
   try {
     const r = await peek(code);
     if (r.clock.ended != null) return toast('Diese Übung ist schon beendet.');
-    S.join = { code, cfg: r.cfg };
+    S.join = { code, cfg: r.cfg, events: r.events };
     S.form.join = null;
     go('join');
   } catch (e) {
@@ -503,8 +519,58 @@ const A = {
     render();
   },
   nextLive: (d) => {
+    S.lastUnit = S.sim?.people.find((p) => p.pid === L.pid)?.unit || null; // Fahrzeug in die Folgeübung mitnehmen
     disconnect();
     startJoin(d.code);
+  },
+  leadStep: (d) => {
+    const form = app.querySelector('[data-key=lead]');
+    if (form) takeForm(form);
+    leadForm().step = +d.n;
+    go('lead-setup');
+  },
+  leadLast: () => {
+    S.form.lead = { ...leadForm(), ...load('leadLast'), step: 3 };
+    go('lead-setup');
+  },
+  planReset: () => {
+    const f = leadForm();
+    f.plan = null;
+    ensurePlan(f);
+    render();
+  },
+  planAdd: (d) => {
+    const plan = leadForm().plan;
+    const n = plan.filter((u) => u.type === d.type).length + 1;
+    const free = Array.from({ length: 99 }, (_, i) => `n${i + 1}`).find((id) => !plan.some((u) => u.id === id));
+    const late = plan.find((u) => u.when !== 'start')?.when || 'ils';
+    plan.push({ id: free, name: `${d.type === 'TRUPP' ? 'Trupp' : d.type} ${n}`, type: d.type, when: d.type === 'TRUPP' ? 'start' : late, min: d.type === 'TRUPP' ? 0 : 5, seats: TYPES[d.type].seats, transport: TYPES[d.type].transport });
+    render();
+    document.getElementById(`u.name.${free}`)?.scrollIntoView({ block: 'center' });
+  },
+  planDel: (d) => {
+    const f = leadForm();
+    f.plan = f.plan.filter((u) => u.id !== d.id);
+    render();
+  },
+  seat: (d) => {
+    const u = leadForm().plan.find((x) => x.id === d.id);
+    u.seats = Math.max(0, Math.min(MAX_SEATS, u.seats + +d.d));
+    render();
+  },
+  pick: (d) => {
+    S.move = S.move === d.pid ? null : d.pid;
+    render();
+  },
+  assign: (d) => assign(S.move, d.u),
+  autoAssign: () => {
+    for (const a of autoAssign(S.sim.people, S.sim.units)) act(() => ({ type: 'assign', pid: a.pid, u: a.unit }));
+    S.move = null;
+    render();
+  },
+  showUnits: () => {
+    S.allUnits = true;
+    render();
   },
   ctl: async (d) => {
     try {
@@ -562,6 +628,17 @@ function openSheet(s) {
 
 // ───────────── Formulare ─────────────
 
+function assign(pid, u) {
+  S.move = null;
+  if (!pid) return render();
+  lead({ type: 'assign', pid, u });
+}
+
+function takeForm(form) {
+  const f = (S.form[form.dataset.key] ||= {});
+  for (const [k, v] of new FormData(form).entries()) if (k !== 'pin') f[k] = v;
+}
+
 const clamp = (v, lo, hi, d) => Math.max(lo, Math.min(hi, Math.round(+v) || d));
 
 const F = {
@@ -587,9 +664,15 @@ const F = {
     openSolo(ex);
     openSheet({ type: 'briefing' });
   },
-  startLead: (fd) =>
+  leadNext: (fd) => {
+    const f = leadForm();
+    f.people = clamp(f.people, 1, 80, 8);
+    if (f.step < 4) {
+      ensurePlan(f);
+      f.step++;
+      return go('lead-setup');
+    }
     busy(async () => {
-      const f = leadForm();
       const o = {
         mode: 'live',
         startAt: null,
@@ -597,21 +680,28 @@ const F = {
         phaseMin: +f.phase,
         hands: +f.hands,
         karten: f.karten === 'ja',
-        trupps: String(f.trupps || '').split(',').map((x) => x.trim().slice(0, 24)).filter(Boolean).slice(0, 12),
+        wahl: f.wahl,
       };
       if (f.scenario === 'zufall') Object.assign(o, randomSetup(clamp(f.count, 2, 30, 10), f.kontext));
       else o.scenarioId = f.scenario;
+      Object.assign(o, { units: planToUnits(ensurePlan(f), +f.phase), kits: [] });
+      if (f.title?.trim()) o.title = f.title.trim();
       const pin = load('pin') || String(fd.get('pin') || '').trim();
       const { events, clock, ...cfg } = createExercise(o);
+      cfg.lage = lageOf(f).trim();
       const code = await createLive(cfg, pin);
       save('pin', pin);
-      delete f.pin;
+      save('leadLast', { ...f, step: 1 });
+      S.form.lead = null;
       await openLive(code, 'trainer');
-    }),
+    });
+  },
   join: () =>
     busy(async () => {
       const f = S.form.join;
-      await joinLive(S.join.code, { ...f, title: S.join.cfg.title });
+      const same = S.join.cfg.units?.some((u) => u.id === S.lastUnit && u.seats);
+      await joinLive(S.join.code, { ...f, unit: f.unit || (same ? S.lastUnit : ''), title: S.join.cfg.title });
+      S.lastUnit = null;
       save('name', f.name);
       save('level', f.level);
       unlockAudio();
@@ -770,10 +860,7 @@ app.addEventListener('submit', (ev) => {
   ev.preventDefault();
   pressing = false;
   const fd = new FormData(form);
-  if (form.dataset.key) {
-    const f = (S.form[form.dataset.key] ||= {});
-    for (const [k, v] of fd.entries()) if (k !== 'pin') f[k] = v;
-  }
+  if (form.dataset.key) takeForm(form);
   F[form.dataset.form]?.(fd, form);
 });
 
@@ -784,7 +871,18 @@ app.addEventListener('change', (ev) => {
     const key = el.closest('[data-key]')?.dataset.key;
     if (!key) return;
     (S.form[key] ||= {})[el.name] = el.value;
-    if (['scenario', 'kontext', 'karten'].includes(el.name)) render();
+    if (key === 'lead' && ['scenario', 'kontext'].includes(el.name)) Object.assign(S.form.lead, { title: '', lage: null });
+    if (['scenario', 'kontext', 'karten', 'phase', 'wahl'].includes(el.name)) render();
+  } else if (kind === 'unit') {
+    const u = leadForm().plan?.find((x) => x.id === el.dataset.id);
+    if (!u) return;
+    if (el.dataset.k === 'min') u.min = clamp(el.value, 0, 180, 0);
+    else if (el.dataset.k === 'name') u.name = el.value.trim().slice(0, 30) || u.name;
+    else {
+      u.when = el.value;
+      if (u.when !== 'start' && !u.min) u.min = 5;
+    }
+    render();
   } else if (kind === 'lib') {
     (S.form.lib ||= { sk: 'alle', kontext: 'alle' })[el.name] = el.value;
     render();
@@ -793,6 +891,35 @@ app.addEventListener('change', (ev) => {
     el.blur();
     render();
   }
+});
+
+// Personen mit der Maus auf Fahrzeuge ziehen (am Tablet und Handy: antippen)
+app.addEventListener('dragstart', (ev) => {
+  const el = ev.target.closest?.('[data-pid]');
+  if (!el) return;
+  dragging = true;
+  S.move = el.dataset.pid;
+  ev.dataTransfer.setData('text/plain', el.dataset.pid);
+  ev.dataTransfer.effectAllowed = 'move';
+});
+app.addEventListener('dragover', (ev) => {
+  const lane = dragging && ev.target.closest?.('[data-lane]');
+  for (const x of app.querySelectorAll('.lane.over')) if (x !== lane) x.classList.remove('over');
+  if (!lane) return;
+  ev.preventDefault();
+  lane.classList.add('over');
+});
+app.addEventListener('drop', (ev) => {
+  const lane = ev.target.closest?.('[data-lane]');
+  if (!dragging || !lane) return;
+  ev.preventDefault();
+  dragging = pressing = false;
+  assign(S.move, lane.dataset.lane);
+});
+app.addEventListener('dragend', () => {
+  dragging = pressing = false;
+  S.move = null;
+  render();
 });
 
 document.addEventListener('keydown', (ev) => {

@@ -20,8 +20,8 @@ const RETENTION_DAYS = 30;
 const MAX_EVENTS = 5000;
 const MAX_PEOPLE = 80;
 const PLAYER_TYPES = ['m', 'stop', 'ils'];
-const TRAINER_TYPES = ['msg', 'patient', 'unit', 'set', 'note', 'beam', 'stop'];
-const AFTER_END = ['note', 'beam'];
+const TRAINER_TYPES = ['msg', 'patient', 'unit', 'set', 'note', 'beam', 'stop', 'assign'];
+const ANYTIME = ['note', 'beam', 'assign']; // auch vor Beginn und nach dem Ende
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -200,7 +200,7 @@ function cleanEvent(array $ev): array
     $int = fn($v) => is_int($v) && $v >= 0 && $v < 100000 ? $v : throw new Stop(['error' => 'Ungültige Zahl'], 400);
     $o = ['type' => $id($ev['type'] ?? null)];
     foreach (['p', 'ref'] as $k) if (isset($ev[$k])) $o[$k] = $int($ev[$k]);
-    foreach (['m', 'sk', 'u', 'to', 'caseId', 'view'] as $k) if (isset($ev[$k])) $o[$k] = $id($ev[$k]);
+    foreach (['m', 'sk', 'u', 'to', 'caseId', 'view', 'pid'] as $k) if (isset($ev[$k])) $o[$k] = $id($ev[$k]);
     if (isset($ev['text'])) $o['text'] = text($ev['text'], 300);
     if (isset($ev['h'])) {
         if (!is_array($ev['h']) || count($ev['h']) > 4) throw new Stop(['error' => 'Ungültige Helfer'], 400);
@@ -245,7 +245,7 @@ function aJoin(string $code, array $in): array
         $tok = token();
         q('INSERT INTO person(code, pid, tok) VALUES(?, ?, ?)', [$code, $pid, hash('sha256', $tok)]);
         $level = in_array($in['level'] ?? '', ['sanh', 'san', 'rs', 'na'], true) ? $in['level'] : 'san';
-        append($r, max(-1, simT($r)), ['type' => 'join', 'pid' => $pid, 'name' => $name, 'trupp' => text($in['trupp'] ?? '', 24), 'level' => $level]);
+        append($r, max(-1, simT($r)), ['type' => 'join', 'pid' => $pid, 'name' => $name, 'level' => $level] + (is_string($in['unit'] ?? null) && preg_match('/^[A-Za-z0-9_-]{1,40}$/', $in['unit']) ? ['unit' => $in['unit']] : []));
         return ['pid' => $pid, 'token' => $tok];
     });
 }
@@ -266,7 +266,7 @@ function aEvent(string $code, array $in): array
         } elseif (!in_array($type, TRAINER_TYPES, true)) {
             throw new Stop(['error' => 'Nicht erlaubt'], 403);
         }
-        $free = in_array($type, AFTER_END, true);
+        $free = in_array($type, ANYTIME, true);
         if (!$free) {
             if ($r['ended'] !== null) throw new Stop(['error' => 'Die Übung ist beendet.'], 409);
             if (simT($r) < 0) throw new Stop(['error' => 'Die Übung hat noch nicht begonnen.'], 409);

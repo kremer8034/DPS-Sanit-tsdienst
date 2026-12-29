@@ -31,9 +31,9 @@ export function createExercise(o) {
     helpers: live ? [] : Array.from({ length: nHelpers }, (_, i) => ({ id: `h${i + 1}`, name: `Helfer:in ${i + 1}`, level })),
     hands: o.hands || 1,
     karten: o.karten ?? true,
-    trupps: o.trupps || [],
+    wahl: o.wahl || 'leitung', // live: wer teilt auf die Fahrzeuge ein, 'leitung' oder 'selbst'
     kits: o.kits || sc?.kits || ['sanrucksack', 'o2einheit'],
-    units: (sc?.units || o.units || []).map((u) => ({ ...u, delay: Math.round(u.delay * phaseSec) })),
+    units: (o.units || sc?.units || []).map((u) => ({ ...u, delay: Math.round(u.delay * phaseSec) })),
     parallel: o.parallel ?? (live ? 4 : 3),
     clock: { start: o.startAt === undefined ? Date.now() : o.startAt, pausedAt: null, pausedMs: 0 },
     events: [],

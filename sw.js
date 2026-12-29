@@ -1,6 +1,6 @@
 // Offline-Betrieb: App-Dateien werden beim ersten Aufruf zwischengespeichert.
 // Bei jeder Änderung an den Dateien VERSION erhöhen.
-const VERSION = 'dps-v3';
+const VERSION = 'dps-v4';
 const FILES = [
   './',
   'index.html',
@@ -16,6 +16,7 @@ const FILES = [
   'js/evaluate.js',
   'js/exercise.js',
   'js/live.js',
+  'js/plan.js',
   'js/sound.js',
   'js/store.js',
   'js/data/cases.js',
@@ -23,6 +24,7 @@ const FILES = [
   'js/data/scenarios.js',
   'js/ui/h.js',
   'js/ui/state.js',
+  'js/ui/teams.js',
   'js/ui/timeline.js',
   'js/ui/views-beamer.js',
   'js/ui/views-debrief.js',
@@ -30,6 +32,7 @@ const FILES = [
   'js/ui/views-lead.js',
   'js/ui/views-run.js',
   'js/ui/views-setup.js',
+  'js/ui/views-wizard.js',
   'js/vendor/jsqr.js',
   'js/vendor/qrcode.js',
 ];

@@ -5,6 +5,7 @@ import { cd } from './views-run.js';
 import { joinUrl } from './views-lead.js';
 import { timeline, feed } from './timeline.js';
 import { evaluate, OUTCOME_LABEL } from '../evaluate.js';
+import { teamMatrix, etaText } from './teams.js';
 import { MEASURE, SK } from '../data/measures.js';
 import { L } from '../live.js';
 
@@ -22,12 +23,15 @@ export function viewBeamer() {
 }
 
 function before(ex, sim) {
-  const ps = ex.events.filter((e) => e.type === 'join');
+  const ps = sim.people;
+  const crews = sim.units.filter((u) => ps.some((p) => p.unit === u.id));
+  const open = ps.filter((p) => !p.unit);
+  const persons = (xs) => `<div class="people">${xs.map((p) => `<span class="person">${esc(p.name)}</span>`).join('')}</div>`;
   const counting = ex.clock.start != null;
   return `<header class="b-head"><h1>${esc(ex.title)}</h1></header>
   ${counting ? `<div class="b-count"><span class="label">Die Übung beginnt in</span><div class="countdown-big" data-until="0">${fmtLeft(-sim.t)}</div><p class="lead">${esc(ex.lage)}</p></div>` : `<div class="b-join">
     <section class="center"><div class="qrbig">${qrSvg(joinUrl(L.code), 'M')}</div><p class="b-code">${esc(L.code)}</p><p class="muted">Mit der Handykamera scannen<br>oder ${esc(baseUrl().replace(/^https?:\/\/|\/$/g, ''))} öffnen</p></section>
-    <section class="stack"><span class="label">Eure Lage</span><p class="lead">${esc(ex.lage)}</p><span class="label">Dabei sind ${ps.length}</span><div class="people">${ps.map((p) => `<span class="person">${esc(p.name)}</span>`).join('')}</div></section></div>`}`;
+    <section class="stack"><span class="label">Eure Lage</span><p class="lead">${esc(ex.lage)}</p><span class="label">Dabei sind ${ps.length}</span>${crews.length ? `<div class="b-crews ${crews.length > 6 ? 'many' : ''}">${crews.map((u) => `<div><b>${esc(u.name)}</b><span class="muted small">${etaText(u, sim)}</span>${persons(ps.filter((p) => p.unit === u.id))}</div>`).join('')}</div>` : ''}${open.length ? `${crews.length ? '<span class="muted small">Noch ohne Fahrzeug</span>' : ''}${persons(open)}` : ''}</section></div>`}`;
 }
 
 function during(ex, sim) {
@@ -38,7 +42,7 @@ function during(ex, sim) {
   ${paused ? '<div class="b-pause">Übung unterbrochen</div>' : ''}
   <div class="b-cols">
     <section class="stack"><span class="label">Funk und Ereignisse</span>${items.length ? items.map((x, i) => `<div class="b-feed ${x.kind} ${i ? '' : 'new'}"><span class="mono">${fmt(x.t)}</span><span>${esc(x.text)}</span></div>`).join('') : `<p class="lead">${esc(ex.lage)}</p>`}</section>
-    <section class="stack"><span class="label">Fahrzeuge</span>${units.length ? units.map((u) => `<div class="b-unit ${u.status}"><b>${esc(u.name)}</b><span>${u.status === 'anfahrt' ? cd(u.arriveT) : u.status === 'beladen' ? 'übernimmt Patient' : u.transport ? 'bereit' : 'vor Ort'}</span></div>`).join('') : `<p class="lead muted">Noch keine Kräfte alarmiert.</p>`}</section>
+    <section class="stack"><span class="label">Fahrzeuge</span>${units.length ? `<div class="b-units ${units.length > (paused ? 5 : 6) ? 'many' : ''}">${units.map((u) => `<div class="b-unit ${u.status}"><b>${esc(u.name)}</b><span>${u.status === 'anfahrt' ? cd(u.arriveT) : u.status === 'beladen' ? 'übernimmt Patient' : u.transport ? 'bereit' : 'vor Ort'}</span></div>`).join('')}</div>` : `<p class="lead muted">Noch keine Kräfte alarmiert.</p>`}</section>
   </div>`;
 }
 
@@ -51,6 +55,7 @@ function after(ex, sim) {
     const g = [['Reaktion', ev.pearls.reaktion], ['Beschreibung', ev.pearls.beschreibung], ['Analyse', ev.pearls.analyse], ['Mitnehmen', ev.pearls.zusammenfassung]];
     return `${head('Nachbesprechung')}<div class="b-quest">${g.map(([t, xs]) => `<section class="stack"><h2>${t}</h2><ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>`).join('')}</div>`;
   }
+  if (b.view === 'teams') return `${head('So habt ihr zusammengearbeitet')}${teamMatrix(ev.teams, ev.patients, { facts: true })}`;
   const s = ev.summary;
   const tile = (n, l) => `<div class="tile"><span class="big">${n}</span><span class="muted">${l}</span></div>`;
   const replay = b.view === 'zeitraffer';

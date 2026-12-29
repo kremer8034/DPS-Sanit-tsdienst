@@ -6,6 +6,8 @@ import { UNIT_TYPES } from '../data/scenarios.js';
 import { canStart, canIls, runningOn, ILS_DUR, PHASES } from '../engine.js';
 import { L, isPending } from '../live.js';
 import { isMuted } from '../sound.js';
+import { etaText } from './teams.js';
+import { feed } from './timeline.js';
 
 export const isLive = () => S.ex?.mode === 'live';
 const me = () => (isLive() ? L.pid : null);
@@ -34,6 +36,7 @@ export function viewRun() {
   const { ex, sim } = S;
   const live = isLive();
   if (live && !sim.started) return lobby(ex, sim);
+  if (live && !sim.ended && !sim.helpers.some((h) => h.pid === L.pid)) return onTheWay(ex, sim);
   const paused = ex.clock.pausedAt != null;
   const visible = visiblePatients(ex, sim);
   const sp = S.tab === 'pat' ? visible.find((p) => p.no === S.sel) : null;
@@ -82,6 +85,39 @@ function navBar(sim, visible) {
     .join('')}</nav>`;
 }
 
+export const mePerson = (sim) => sim.people.find((p) => p.pid === L.pid);
+const mates = (sim, p) => sim.people.filter((x) => x.pid !== p.pid && x.unit && x.unit === p.unit).map((x) => x.name);
+
+// Mein Fahrzeug, meine Kolleg:innen, wann wir da sind
+function myVehicle(ex, sim) {
+  const p = mePerson(sim);
+  if (!ex.units.some((u) => u.seats)) return '';
+  const u = p && sim.units.find((x) => x.id === p.unit);
+  if (!u) return `<section class="panel stack"><span class="label">Dein Fahrzeug</span><p>Noch nicht eingeteilt. Die Übungsleitung ordnet dich gleich einem Fahrzeug zu.</p></section>`;
+  const ms = mates(sim, p);
+  return `<section class="panel stack"><span class="label">Dein Fahrzeug</span><h2>${esc(u.name)}</h2><p>${ms.length ? `Mit ${ms.map(esc).join(', ')}` : 'Bisher ohne Kolleg:innen'}</p><p class="muted">${etaText(u, sim)}</p></section>`;
+}
+
+// Besatzung wartet, bis ihr Fahrzeug eintrifft
+function onTheWay(ex, sim) {
+  const p = mePerson(sim);
+  const u = p && sim.units.find((x) => x.id === p.unit);
+  const radio = feed(sim, { verdeckt: true }).slice(-5).reverse();
+  const moving = u?.alarmT != null;
+  return `${topbar({ title: u?.name || ex.title, sub: esc(L.name || ''), right: `${clockHtml(sim)}<button class="iconbtn" data-act="sheet" data-type="menu" aria-label="Menü">${icon.menu}</button>` })}
+  <main class="wrap narrow stack-lg">
+    ${ex.clock.pausedAt != null ? pausedBanner(true) : ''}
+    <section class="panel stack center">${
+      moving
+        ? `<span class="label">Ihr seid auf Anfahrt – Eintreffen in</span><div class="countdown-big" data-until="${u.arriveT}">${fmtLeft(u.arriveT - sim.t)}</div>`
+        : `<span class="label">Bereitschaft</span><h2>Ihr seid noch nicht alarmiert.</h2><p class="muted">${u?.trigger === 'pool' ? 'Euer Fahrzeug kommt, sobald die Kräfte vor Ort es nachfordern.' : 'Euer Fahrzeug wird alarmiert, sobald die erste Lagemeldung bei der Leitstelle eingeht.'}</p>`
+    }</section>
+    ${myVehicle(ex, sim)}
+    <section class="panel stack"><span class="label">Im Funk mitgehört</span>${radio.length ? `<div class="log">${radio.map((x) => `<div class="li"><span class="t">${fmt(x.t)}</span><span>${esc(x.text)}</span></div>`).join('')}</div>` : '<p class="muted">Noch keine Meldungen.</p>'}</section>
+    <section class="panel stack"><span class="label">Nutzt die Zeit</span><ul class="steps"><li>Wer übernimmt die Führung im Fahrzeug?</li><li>Wer meldet sich nach dem Eintreffen bei wem?</li><li>Wer nimmt welches Material mit?</li></ul></section>
+  </main>`;
+}
+
 function lobby(ex, sim) {
   const counting = ex.clock.start != null;
   const n = ex.events.filter((e) => e.type === 'join').length;
@@ -90,6 +126,7 @@ function lobby(ex, sim) {
     <section class="panel stack center">
       ${counting ? `<span class="label">Es geht los in</span><div class="countdown-big" data-until="0">${fmtLeft(-sim.t)}</div>` : `<span class="okmark">${icon.check}</span><h2>Du bist dabei, ${esc(L.name || '')}.</h2><p class="muted">Die Übungsleitung startet gleich. ${n === 1 ? 'Bisher bist du allein.' : `${n} Personen sind angemeldet.`}</p>`}
     </section>
+    ${myVehicle(ex, sim)}
     ${ex.lage ? `<section class="panel stack"><span class="label">Eure Lage</span><p class="lead">${esc(ex.lage)}</p></section>` : ''}
     <section class="panel stack"><span class="label">So geht’s</span>${howTo(ex)}</section>
   </main>`;

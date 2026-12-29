@@ -297,14 +297,41 @@ function simUnits(ex, inst, T) {
 // Eine Person kann ein oder zwei Helfer:innen spielen („1 Helfer = 2 Helfer“).
 export const slotId = (pid, k) => (k ? `${pid}~${k}` : pid);
 
-function allHelpers(ex, units, T) {
+// Angemeldete Personen mit Fahrzeug und Eintreffzeit. Wer auf einem Fahrzeug sitzt,
+// ist erst mit ihm vor Ort; ohne Fahrzeug sofort. Wer schon da ist, bleibt da,
+// auch wenn die Leitung die Person später umsetzt.
+export function crewList(ex, units, T) {
+  const byId = Object.fromEntries(units.map((u) => [u.id, u]));
+  const list = [];
+  const arrival = (unit, t) => {
+    if (!unit) return Math.max(0, t);
+    const a = byId[unit].arriveT;
+    return a == null ? null : Math.max(a, t, 0);
+  };
+  for (const e of ex.events) {
+    if (e.t > Math.max(T, -1)) continue;
+    if (e.type === 'join') {
+      const unit = byId[e.unit] ? e.unit : null;
+      list.push({ pid: e.pid, name: e.name, level: e.level || ex.level, unit, arriveT: arrival(unit, e.t), trupp: e.trupp });
+    } else if (e.type === 'assign') {
+      const p = list.find((x) => x.pid === e.pid);
+      if (!p) continue;
+      p.unit = byId[e.u] ? e.u : null;
+      if (ex.clock.start == null || e.t < 0 || p.arriveT == null || p.arriveT > e.t) p.arriveT = arrival(p.unit, e.t);
+    }
+  }
+  for (const p of list) p.crew = byId[p.unit]?.name || p.trupp || '';
+  return list;
+}
+
+function allHelpers(ex, units, people, T) {
   const list = (ex.helpers || []).map((h) => ({ ...h, arriveT: 0 }));
   const live = ex.mode === 'live';
   if (live) {
-    for (const e of ex.events) {
-      if (e.type !== 'join' || e.t > T) continue;
-      const n = ex.hands || 1;
-      for (let k = 0; k < n; k++) list.push({ id: slotId(e.pid, k), pid: e.pid, slot: k, name: n > 1 ? `${e.name} ${k + 1}` : e.name, trupp: e.trupp, level: e.level || ex.level, arriveT: Math.max(0, e.t) });
+    const n = ex.hands || 1;
+    for (const p of people) {
+      if (p.arriveT == null || p.arriveT > T) continue;
+      for (let k = 0; k < n; k++) list.push({ id: slotId(p.pid, k), pid: p.pid, slot: k, name: n > 1 ? `${p.name} ${k + 1}` : p.name, trupp: p.crew, crewId: p.unit, level: p.level, arriveT: p.arriveT });
     }
   }
   for (const u of units) {
@@ -363,7 +390,8 @@ export function simulate(ex, t) {
     .filter((p) => p.no <= ex.patients.length || p.arrival <= T)
     .map((p) => simPatient(ex, p, inst.filter((i) => i.p === p.no), sets.filter((e) => e.p === p.no), T));
   const units = simUnits(ex, inst, T);
-  const helpers = allHelpers(ex, units, T);
+  const people = ex.mode === 'live' ? crewList(ex, units, T) : [];
+  const helpers = allHelpers(ex, units, people, T);
   const iv = helperIntervals(ex, inst);
   for (const h of helpers) {
     const busy = (iv[h.id] || []).find((x) => x.from <= T && T < x.to);
@@ -377,6 +405,7 @@ export function simulate(ex, t) {
     end,
     patients,
     units,
+    people,
     helpers,
     inventory: inventory(ex, inst, units, T),
     messages: ex.events.filter((e) => e.type === 'msg' && e.t <= T),
@@ -444,7 +473,7 @@ export function canStart(ex, sim, pNo, mId, opts = {}) {
 // wählt sie freie Kolleg:innen dazu (opts.mates); ohne Auswahl meldet needMates, wie viele fehlen.
 function canStartAs(sim, def, need, free, qualified, opts) {
   const mine = free.filter((h) => h.pid === opts.me);
-  if (!sim.helpers.some((h) => h.pid === opts.me)) return { ok: false, reason: 'Du bist noch nicht in der Übung' };
+  if (!sim.helpers.some((h) => h.pid === opts.me)) return { ok: false, reason: sim.people.some((p) => p.pid === opts.me) ? 'Dein Fahrzeug ist noch nicht vor Ort' : 'Du bist nicht in der Übung' };
   const own = sim.helpers.find((h) => h.pid === opts.me);
   if (!qualified(own)) {
     // Über der eigenen Qualifikation: eine freie Notärztin vor Ort übernimmt

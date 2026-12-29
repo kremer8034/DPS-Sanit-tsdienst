@@ -75,11 +75,11 @@ export function viewHelp() {
     </section>
     <section class="prose">
       <h2>Mitmachen</h2>
-      <ol><li>QR-Code am Beamer mit der Handykamera scannen, Vornamen und Trupp eintragen.</li><li>Zu einer Patientenkarte gehen, scannen oder Nummer eintippen.</li><li>Untersuchen, behandeln, sichten, übergeben. Solange deine Uhr läuft, bist du gebunden.</li><li>Unter „Funk“ die Lagemeldung absetzen – sonst kommt keine Verstärkung. Der Funkspruch dauert ${ILS_DUR} Sekunden.</li></ol>
+      <ol><li>QR-Code am Beamer mit der Handykamera scannen, Vornamen und Qualifikation eintragen. Dein Fahrzeug teilt dir die Leitung zu, oder du wählst es selbst.</li><li>Warten, bis dein Fahrzeug eintrifft. Den Funk hörst du schon mit.</li><li>Zu einer Patientenkarte gehen, scannen oder Nummer eintippen.</li><li>Untersuchen, behandeln, sichten, übergeben. Solange deine Uhr läuft, bist du gebunden.</li><li>Unter „Funk“ die Lagemeldung absetzen – sonst kommt keine Verstärkung. Der Funkspruch dauert ${ILS_DUR} Sekunden.</li></ol>
     </section>
     <section class="prose">
       <h2>Eine Übung leiten</h2>
-      <ol><li>„Übung leiten“, Szenario wählen, Übung anlegen. Dafür brauchst du den Leitungscode.</li><li>Beamer-Fenster öffnen. Es zeigt den QR-Code zum Mitmachen.</li><li>Patientenkarten nach Ablageplan verteilen. Die Karten druckst du nur einmal.</li><li>Starten. Auf deinem Gerät siehst du, wem es bald schlechter geht und was fehlt. Du kannst unterbrechen, Durchsagen machen, Fahrzeuge schicken oder Patienten nachlegen.</li><li>Beenden und mit dem Beamer nachbesprechen: Zeitraffer, Ergebnis, einzelne Patienten, Gesprächsimpulse nach PEARLS.</li></ol>
+      <ol><li>„Übung leiten“ führt dich durch vier Schritte: Szenario, Ablauf, Fahrzeuge, Prüfen. Am Ende brauchst du den Leitungscode.</li><li>Beamer-Fenster öffnen. Es zeigt den QR-Code zum Mitmachen.</li><li>Angemeldete auf die Fahrzeuge verteilen: Person antippen, dann Fahrzeug – oder automatisch auffüllen lassen.</li><li>Patientenkarten nach Ablageplan verteilen. Die Karten druckst du nur einmal.</li><li>Starten. Auf deinem Gerät siehst du, wem es bald schlechter geht und was fehlt. Du kannst unterbrechen, Durchsagen machen, Fahrzeuge schicken oder Patienten nachlegen.</li><li>Beenden und mit dem Beamer nachbesprechen: Zeitraffer, Ergebnis, Besatzungen, einzelne Patienten, Gesprächsimpulse nach PEARLS.</li></ol>
       <p>Bewährt: der erste Durchgang als Testspiel, danach ein zweiter mit demselben Szenario. Je 4 bis 6 Teilnehmende eine Person zur Begleitung.</p>
     </section>
     <section class="prose">

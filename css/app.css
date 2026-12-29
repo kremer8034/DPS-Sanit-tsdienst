@@ -470,6 +470,49 @@ button.unit:hover { border-color: var(--ink-2); }
 .stepper { display: grid; grid-template-columns: 52px 64px 52px; gap: 6px; }
 .stepper input { text-align: center; font-weight: 700; padding: 10px 4px; }
 
+/* Übung anlegen */
+.stepper-bar { list-style: none; margin: 0 0 20px; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.stepper-bar li, .stepper-bar button { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 0.85rem; font-weight: 600; color: var(--ink-2); min-height: 40px; min-width: 0; }
+.stepper-bar li { border-bottom: 4px solid var(--line); }
+.stepper-bar li.now { border-color: var(--accent); color: var(--ink); }
+.stepper-bar li.done { border-color: var(--ok); }
+.stepper-bar button { border: 0; background: none; padding: 0; width: 100%; }
+.stepper-bar svg { width: 18px; height: 18px; color: var(--ok); flex: none; }
+.stepper-bar .n { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--line); font-size: 0.78rem; }
+.stepper-bar .now .n { background: var(--accent); color: var(--accent-ink); }
+@media (max-width: 480px) { .stepper-bar li:not(.now) span:last-child { display: none; } }
+.stepper.wide { grid-template-columns: 60px 90px 60px; }
+.stepper.wide > * { min-height: 52px; font-size: 1.2rem; }
+textarea.plain { font-family: var(--font); font-size: 1rem; }
+.vehicles { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+.vehicle { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.vehicle .type, .crewchip .type { font-weight: 800; font-family: var(--mono); font-size: 0.85rem; }
+.vehicle input[type='number'] { flex: 0 0 72px; text-align: center; }
+.vehicle select { flex: 1; min-width: 0; }
+.seats { display: flex; align-items: center; gap: 10px; }
+.seats b { min-width: 3.2em; text-align: center; }
+.sumrow { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding-top: 10px; border-top: 1px solid var(--line); }
+.sumunit { display: block; }
+@media (max-width: 600px) { .sumrow { grid-template-columns: minmax(0, 1fr) auto; } .sumrow > :first-child { grid-column: 1 / -1; } }
+.scen .card.full { opacity: 0.55; }
+
+/* Einteilung auf Fahrzeuge */
+.lanes { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); align-items: start; }
+.lane { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.lane.open { border-style: dashed; border-color: var(--warn); }
+.lane.target { border-color: var(--accent); }
+.lane.over { background: var(--accent-soft); border-color: var(--accent); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.crewchip { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-height: 40px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); text-align: left; cursor: grab; }
+.crewchip.sel { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent); }
+.teamgrid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.facts { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 0.92rem; }
+.facts dt { color: var(--ink-2); }
+.facts dd { margin: 0; font-weight: 600; text-align: right; }
+.matrix td.num, .matrix th.num { text-align: center; font-variant-numeric: tabular-nums; }
+.matrix td[style] { background: color-mix(in srgb, var(--sk-blau) var(--w), var(--surface)); font-weight: 700; }
+.matrix tbody th { font-size: 1em; letter-spacing: 0; text-transform: none; color: var(--ink); white-space: nowrap; }
+
 /* Übungsleitung */
 .leadgrid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 860px) { .leadgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } .plist.cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -543,6 +586,20 @@ button.unit:hover { border-color: var(--ink-2); }
 .beamer .fs:hover, .beamer .fs:focus-visible { opacity: 1; }
 :fullscreen .fs { display: none; }
 @media (max-width: 760px) { .b-join, .b-cols, .b-quest { grid-template-columns: minmax(0, 1fr); } .beamer .countdown-big { font-size: 5em; } }
+
+.b-units { display: grid; gap: 0.8em; }
+.b-units.many { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 0.76em; gap: 0.6em; }
+.b-units.many .b-unit { padding: 0.45em 0.6em; }
+.b-units.many .b-unit b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b-units.many .b-unit span { flex: none; }
+.b-cols:has(.many) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3vw; }
+.b-crews { display: grid; gap: 0.7em 1.2em; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.b-crews.many { grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: 0.82em; }
+.b-crews > div { display: grid; gap: 0.25em; align-content: start; }
+.beamer .people { gap: 0.4em; }
+.beamer .person { padding: 0.2em 0.7em; }
+.beamer .matrix { font-size: 1em; }
+.beamer .tl-track .seg { top: 2px; bottom: 6px; font-size: clamp(8px, 1.6vh, 15px); line-height: 1; }
 
 /* Patientenkarten zum Ausdrucken */
 .patcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }

@@ -6,6 +6,7 @@ import { SCENARIOS } from '../js/data/scenarios.js';
 import { simulate, canStart, addEvent, mstartResult, PHASES, canIls, trend } from '../js/engine.js';
 import { createExercise, mixCases, randomSetup } from '../js/exercise.js';
 import { evaluate } from '../js/evaluate.js';
+import { suggestPlan, seatsOf, planToUnits, autoAssign } from '../js/plan.js';
 
 const tokens = (when) => when.flatMap((t) => t.replace(/^!/, '').split('|'));
 
@@ -343,4 +344,92 @@ test('Schweregrad: Verschlechterung wird auch innerhalb derselben Kategorie erka
     if (st.else) assert.ok(trend(c, c.start, st.else) >= 0, c.id);
     for (const r of st.rules || []) if (!r.bad) assert.ok(trend(c, c.start, r.then) <= trend(c, c.start, st.else || c.start), `${c.id}: Regel zu ${r.then}`);
   }
+});
+
+test('Fahrzeugplan: Plätze reichen, niemand allein, Szenario ist spielbar', () => {
+  for (const sc of SCENARIOS)
+    for (const people of [1, 2, 5, 8, 9, 13, 24, 30]) {
+      const plan = suggestPlan({ scenario: sc.id, phase: 10, people });
+      assert.equal(seatsOf(plan), people, `${sc.id}/${people}`);
+      assert.ok(plan.some((u) => u.when === 'start' && !u.min && u.seats), `${sc.id}: niemand zu Beginn vor Ort`);
+      if (people > 1) assert.ok(!plan.some((u) => u.seats === 1), `${sc.id}/${people}: jemand allein`);
+      assert.equal(new Set(plan.map((u) => u.id)).size, plan.length);
+      const ex = createExercise({ mode: 'live', scenarioId: sc.id, phaseMin: 10, startAt: 0, units: planToUnits(plan, 10), kits: [] });
+      assert.ok(simulate(ex, 1).inventory.druckverband > 0, `${sc.id}: kein Material zu Beginn`);
+      for (const u of ex.units) for (const k of u.kits) assert.ok(KITS[k], k);
+    }
+});
+
+function crewed() {
+  const units = planToUnits([
+    { id: 'k', name: 'KTW', type: 'KTW', when: 'start', min: 0, seats: 2 },
+    { id: 'r', name: 'RTW', type: 'RTW', when: 'ils', min: 5, seats: 2 },
+  ], 10);
+  const ex = createExercise({ mode: 'live', patients: [{ case: 'T01' }, { case: 'G01' }], phaseMin: 10, startAt: 0, units, kits: [] });
+  addEvent(ex, { type: 'join', t: -1, pid: 'pa', name: 'A', level: 'san', unit: 'k' });
+  addEvent(ex, { type: 'join', t: -1, pid: 'pb', name: 'B', level: 'san', unit: 'r' });
+  addEvent(ex, { type: 'join', t: -1, pid: 'pc', name: 'C', level: 'san' });
+  return ex;
+}
+
+test('Besatzung ist erst mit ihrem Fahrzeug vor Ort und bringt dessen Material mit', () => {
+  const ex = crewed();
+  assert.equal(simulate(ex, -4).people.length, 3, 'im Countdown sichtbar');
+  let s = simulate(ex, 10);
+  assert.ok(canStart(ex, s, 1, 'puls', { me: 'pa' }).ok);
+  assert.match(canStart(ex, s, 1, 'puls', { me: 'pb' }).reason, /noch nicht vor Ort/);
+  assert.ok(canStart(ex, s, 1, 'puls', { me: 'pc' }).ok, 'ohne Fahrzeug sofort da');
+  addEvent(ex, { type: 'ils', t: 10, h: ['pa'], counts: { I: 1 } });
+  s = simulate(ex, 100);
+  assert.equal(s.people[1].arriveT, 370);
+  assert.equal(s.inventory.infusion, undefined);
+  s = simulate(ex, 371);
+  assert.ok(canStart(ex, s, 1, 'puls', { me: 'pb' }).ok);
+  assert.equal(s.inventory.infusion, 4);
+});
+
+test('Umsetzen: vor Beginn frei, wer schon vor Ort ist, bleibt vor Ort', () => {
+  const ex = crewed();
+  addEvent(ex, { type: 'assign', t: -1, pid: 'pc', u: 'r' });
+  assert.equal(simulate(ex, 5).people[2].arriveT, null);
+  addEvent(ex, { type: 'assign', t: 20, pid: 'pa', u: 'r' });
+  const s = simulate(ex, 30);
+  assert.equal(s.people[0].unit, 'r');
+  assert.ok(canStart(ex, s, 1, 'puls', { me: 'pa' }).ok);
+  addEvent(ex, { type: 'assign', t: 40, pid: 'pb', u: 'k' });
+  assert.equal(simulate(ex, 45).people[1].arriveT, 40, 'nachgerückt auf ein Fahrzeug vor Ort');
+  addEvent(ex, { type: 'assign', t: 50, pid: 'pb', u: 'none' });
+  assert.equal(simulate(ex, 55).people[1].unit, null);
+});
+
+test('Automatische Einteilung füllt Plätze, lässt Eingeteilte stehen, mischt Qualifikationen', () => {
+  const units = [{ id: 'a', seats: 2 }, { id: 'b', seats: 2 }, { id: 'n', seats: 0 }];
+  const people = [['1', 'rs'], ['2', 'rs'], ['3', 'sanh'], ['4', 'sanh'], ['5', 'san']].map(([pid, level]) => ({ pid, level, unit: null }));
+  const out = autoAssign(people, units);
+  assert.equal(out.length, 4);
+  const lv = (u) => out.filter((x) => x.unit === u).map((x) => people.find((p) => p.pid === x.pid).level);
+  assert.ok(lv('a').includes('rs') && lv('b').includes('rs'));
+  // Weniger Leute als Plätze: frühe Fahrzeuge voll statt überall eine Person
+  const four = ['a', 'b', 'c', 'd'].map((id, i) => ({ id, seats: i ? 2 : 3, trigger: i ? 'ils' : 'start', delay: i * 60 }));
+  const cnt = (n) => Object.entries(Object.groupBy(autoAssign(Array.from({ length: n }, (_, i) => ({ pid: `x${i}`, level: 'san', unit: null })), [...four].reverse()), (x) => x.unit)).map(([k, v]) => k + v.length).sort().join();
+  assert.equal(cnt(4), 'a2,b2');
+  assert.equal(cnt(5), 'a3,b2');
+  people[0].unit = 'b';
+  assert.ok(!autoAssign(people, units).some((x) => x.pid === '1'));
+});
+
+test('Auswertung je Besatzung: gemeinsam, erste Handlung, wer war wo', () => {
+  const ex = crewed();
+  addEvent(ex, { type: 'assign', t: -1, pid: 'pc', u: 'k' });
+  addEvent(ex, { type: 'm', t: 30, p: 1, m: 'bodycheck', h: ['pa'] });
+  addEvent(ex, { type: 'm', t: 30, p: 1, m: 'anamnese', h: ['pc'] });
+  addEvent(ex, { type: 'm', t: 200, p: 2, m: 'rr', h: ['pa'] });
+  const ev = evaluate(ex, simulate(ex, 300));
+  const k = ev.teams.find((t) => t.id === 'k');
+  assert.equal(k.firstAfter, 30);
+  assert.deepEqual(k.patients, { 1: 2, 2: 1 });
+  assert.ok(Math.abs(k.together - 90 / 150) < 0.05, String(k.together));
+  assert.equal(ev.teams.find((t) => t.id === 'r').arriveT, null);
+  assert.deepEqual(ev.patients[0].crews, ['KTW']);
+  assert.ok(ev.pearls.analyse.some((x) => /nie eingetroffen/.test(x)));
 });

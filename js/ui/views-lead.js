@@ -5,12 +5,12 @@ import { topbar, backBtn, clockHtml, cd, unitRows, ilsText, runningBlock, shortN
 import { runningOn, allPatients, trend } from '../engine.js';
 import { missingText } from '../evaluate.js';
 import { CASE, CASES } from '../data/cases.js';
-import { FINDINGS, formatFinding, SK, LEVELS } from '../data/measures.js';
+import { FINDINGS, formatFinding, SK } from '../data/measures.js';
 import { L } from '../live.js';
+import { crewBoard } from './teams.js';
 
 export const joinUrl = (code) => `${baseUrl()}#k=${code}`;
 export const beamerUrl = (code) => `${baseUrl()}#b=${code}`;
-const people = (ex) => ex.events.filter((e) => e.type === 'join');
 
 export function viewLead() {
   const { ex, sim } = S;
@@ -26,7 +26,7 @@ export function viewLead() {
   const nav = [
     ['pat', icon.people, 'Patienten'],
     ['funk', icon.radio, 'Eingreifen'],
-    ['team', icon.check, 'Personen'],
+    ['team', icon.van, 'Besatzungen'],
     ['beamer', icon.screen, 'Beamer'],
   ];
   return `${topbar({ title: ex.title, sub: `Leitung · Code ${esc(L.code)}`, left: backBtn('home', 'Zur Startseite'), right })}
@@ -40,7 +40,9 @@ export function viewLead() {
 }
 
 function lobby(ex, sim) {
-  const ps = people(ex);
+  const ps = sim.people;
+  const open = ps.filter((p) => !p.unit).length;
+  const firstEmpty = sim.units.filter((u) => u.seats && u.trigger === 'start' && !u.delay && !ps.some((p) => p.unit === u.id));
   const counting = ex.clock.start != null;
   const url = joinUrl(L.code);
   return `${topbar({ title: ex.title, sub: 'Leitung · Vorbereitung', left: backBtn('home', 'Zur Startseite') })}
@@ -50,14 +52,14 @@ function lobby(ex, sim) {
         <div class="bigcode">${esc(L.code)}</div><p class="muted small">oder ${esc(baseUrl().replace(/^https?:\/\/|\/$/g, ''))} öffnen und den Code eingeben</p>
         <div class="row center"><a class="btn" href="${esc(beamerUrl(L.code))}" target="_blank" rel="noopener">${icon.screen} Beamer-Fenster öffnen</a>${navigator.share ? `<button class="btn" data-act="shareJoin">${icon.share} Link teilen</button>` : ''}</div></section>
       <section class="stack"><h2>Angemeldet: ${ps.length}</h2>
-        <div class="people">${ps.map((p) => `<span class="person"><b>${esc(p.name)}</b>${p.trupp ? ` <span class="muted">${esc(p.trupp)}</span>` : ''}</span>`).join('') || '<p class="muted">Noch niemand. Zeige den QR-Code am Beamer oder auf diesem Gerät.</p>'}</div>
+        ${ps.length ? crewBoard(ex, sim) : '<p class="muted">Noch niemand. Zeige den QR-Code am Beamer oder auf diesem Gerät. Wer sich anmeldet, erscheint hier und du teilst ein Fahrzeug zu.</p>'}
         <div class="panel stack"><h3>Vor dem Start</h3><ol class="steps">
           <li>Beamer-Fenster auf den großen Bildschirm ziehen (oder am Beamer-PC öffnen).</li>
           ${ex.karten ? `<li>Patientenkarten 1 bis ${ex.patients.length} im Raum verteilen. <button class="btn sm" data-act="go" data-view="karten">Karten und Ablageplan</button></li>` : ''}
           <li>Lage vorlesen und Regeln erklären. Den ersten Durchgang als Testspiel nutzen.</li></ol></div>
       </section>
     </div>
-    <div class="startbar">${counting ? `<div class="panel center"><span class="label">Start in</span> <b class="clock" data-until="0">${fmtLeft(-sim.t)}</b></div>` : `<button class="btn primary block big" data-act="ctl" data-op="start" ${ps.length ? '' : 'disabled'}>${icon.play} Übung starten</button>`}</div>
+    <div class="startbar">${counting ? `<div class="panel center"><span class="label">Start in</span> <b class="clock" data-until="0">${fmtLeft(-sim.t)}</b></div>` : `<div class="stack">${ps.length && (open || firstEmpty.length) ? `<span class="small center">${[open ? `<b>${open} noch nicht eingeteilt</b> (starten ohne Fahrzeug vor Ort)` : '', firstEmpty.length ? `<b>${firstEmpty.map((u) => esc(u.name)).join(', ')}</b> hat noch keine Besatzung` : ''].filter(Boolean).join(' · ')}</span>` : ''}<button class="btn primary block big" data-act="ctl" data-op="start" ${ps.length ? '' : 'disabled'}>${icon.play} Übung starten</button></div>`}</div>
   </main>`;
 }
 
@@ -127,13 +129,7 @@ export function notes(ex) {
 }
 
 function teamTab(ex, sim) {
-  return `<p class="muted">Nachzügler:innen treten mit dem Code <b>${esc(L.code)}</b> bei.</p><div class="units">${people(ex)
-    .map((p) => {
-      const slots = sim.helpers.filter((h) => h.pid === p.pid);
-      const st = slots.map((h) => (h.busy ? `${h.busy.m === 'ils' ? 'Funkspruch' : `P${h.busy.p} · ${shortName(h.busy.m)}`} ${isFinite(h.busy.to) ? cd(h.busy.to) : '(läuft)'}` : 'frei')).join(' / ');
-      return `<div class="unit"><span class="type">${esc(p.trupp || '–')}</span><div><b>${esc(p.name)}</b> <span class="muted small">${esc(LEVELS.find((l) => l.id === p.level)?.name.split(' /')[0] || '')}</span><div class="muted small">${st}</div></div><span class="dot ${slots.some((h) => h.busy) ? 'warn' : 'ok'}"></span></div>`;
-    })
-    .join('')}</div>`;
+  return `<p class="muted">Nachzügler:innen treten mit dem Code <b>${esc(L.code)}</b> bei. Wer schon vor Ort ist, bleibt es auch nach dem Umsetzen.</p>${crewBoard(ex, sim)}`;
 }
 
 function beamerTab(ex, sim) {
@@ -144,7 +140,7 @@ function beamerTab(ex, sim) {
   ${
     sim.ended
       ? `<section class="panel stack"><h2>Nachbesprechung steuern</h2><p class="muted">Der Beamer folgt deiner Auswahl.</p>
-      <div class="row">${b('zeitraffer', `${icon.play} Zeitraffer abspielen`)}${b('uebersicht', 'Ergebnis')}${b('fragen', 'Gesprächsimpulse')}</div>
+      <div class="row">${b('zeitraffer', `${icon.play} Zeitraffer abspielen`)}${b('uebersicht', 'Ergebnis')}${sim.people.some((p) => p.unit) ? b('teams', 'Besatzungen') : ''}${b('fragen', 'Gesprächsimpulse')}</div>
       <span class="label">Einzelner Patient</span><div class="row">${sim.patients.filter((p) => p.status !== 'wartet').map((p) => `<button class="btn sm ${now === 'patient' && cur?.p === p.no ? 'primary' : ''}" data-act="beam" data-v="patient" data-p="${p.no}">${p.no}</button>`).join('')}</div></section>`
       : `<section class="panel stack"><p>Während der Übung zeigt der Beamer Uhr, Durchsagen, Funkmeldungen und Fahrzeuge – bewusst nicht den Zustand der Patienten. Die Übersicht sollen sich die Teilnehmenden selbst erarbeiten.</p><p class="muted">Nach dem Ende steuerst du hier Zeitraffer und Nachbesprechung.</p></section>`
   }`;

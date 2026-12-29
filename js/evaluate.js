@@ -9,6 +9,56 @@ function skAt(sp, x) {
   return sp.case.zustaende[s].sk;
 }
 
+// Zusammenarbeit der Fahrzeugbesatzungen (nur Live-Übung).
+//  patients   je Patient: Anzahl abgeschlossener oder laufender Maßnahmen dieser Besatzung
+//  together   Anteil der Arbeitszeit am Patienten, in der mindestens zwei Leute
+//             der Besatzung gleichzeitig am selben Patienten waren
+//  firstAfter Sekunden vom Eintreffen bis zur ersten Handlung
+const STEP = 5;
+export function evaluateTeams(sim) {
+  const groups = new Map();
+  for (const p of sim.people || []) {
+    const key = p.unit || p.trupp || '';
+    if (!groups.has(key)) groups.set(key, { id: key, name: p.crew || 'ohne Fahrzeug', people: [], arriveT: null });
+    const g = groups.get(key);
+    g.people.push(p);
+    if (p.arriveT != null && p.arriveT <= sim.t) g.arriveT = Math.min(g.arriveT ?? Infinity, p.arriveT);
+  }
+  const teams = [...groups.values()].map((g) => {
+    const pids = new Set(g.people.map((p) => p.pid));
+    const hs = sim.helpers.filter((h) => pids.has(h.pid));
+    const iv = hs.flatMap((h) => h.intervals.map((x) => ({ ...x, pid: h.pid, to: Math.min(x.to, sim.t) }))).filter((x) => x.to > x.from);
+    const refs = new Set(iv.map((x) => x.ref));
+    const patients = {};
+    for (const i of sim.instances) if (!i.cancelled && refs.has(i.id)) patients[i.p] = (patients[i.p] || 0) + 1;
+    let active = 0;
+    let joint = 0;
+    for (let t = Math.max(0, g.arriveT ?? sim.t); t < sim.t; t += STEP) {
+      const at = {};
+      for (const x of iv) if (x.p && x.from <= t && t < x.to) (at[x.p] ||= new Set()).add(x.pid);
+      const sizes = Object.values(at).map((s) => s.size);
+      if (sizes.length) active++;
+      if (sizes.some((n) => n > 1)) joint++;
+    }
+    const avail = hs.reduce((s, h) => s + Math.max(0, sim.t - h.arriveT), 0);
+    const busy = iv.reduce((s, x) => s + x.to - x.from, 0);
+    const first = iv.length ? Math.min(...iv.map((x) => x.from)) : null;
+    return {
+      id: g.id,
+      name: g.name,
+      people: g.people.map((p) => p.name),
+      arriveT: g.arriveT,
+      patients,
+      measures: Object.values(patients).reduce((a, b) => a + b, 0),
+      ils: iv.filter((x) => x.m === 'ils').length,
+      share: avail ? Math.min(1, busy / avail) : 0,
+      together: active && g.people.length > 1 ? joint / active : null,
+      firstAfter: first == null || g.arriveT == null ? null : Math.max(0, first - g.arriveT),
+    };
+  });
+  return teams.sort((a, b) => (a.arriveT ?? Infinity) - (b.arriveT ?? Infinity) || a.name.localeCompare(b.name, 'de'));
+}
+
 export function triageVerdict(assigned, truth) {
   if (assigned === truth) return 'richtig';
   return SK_RANK[assigned] < SK_RANK[truth] ? 'unter' : 'ueber';
@@ -32,6 +82,7 @@ export function evaluate(ex, sim) {
   const best = Math.max(levelRank(ex.level), ...sim.helpers.map((h) => levelRank(h.level)));
   const possible = (m) => levelRank(MEASURE[m].level) <= best;
   const nameOf = Object.fromEntries(sim.helpers.map((h) => [h.id, h.name]));
+  const teams = evaluateTeams(sim);
   const patients = sim.patients.map((sp) => {
     const c = sp.case;
     const startSk = c.zustaende[c.start].sk;
@@ -77,6 +128,7 @@ export function evaluate(ex, sim) {
       .map((x) => ({ phase: x.phase, bad: x.bad, text: missingText(x.tokens) }));
 
     const unit = sp.transport ? sim.units.find((u) => u.id === sp.transport.ev.u) : null;
+    const crews = teams.filter((t) => t.patients[sp.no]).map((t) => t.name);
     const transport = sp.leftT != null
       ? { t: sp.leftT - sp.arrival, unit: unit?.name || null, sk: skAt(sp, sp.leftT), unpassend: unit?.type === 'KTW' && skAt(sp, sp.leftT) === 'I' }
       : null;
@@ -85,6 +137,7 @@ export function evaluate(ex, sim) {
       no: sp.no,
       caseId: sp.caseId,
       titel: c.titel,
+      crews,
       lernziel: c.lernziel,
       startSk,
       endSk,
@@ -152,12 +205,12 @@ export function evaluate(ex, sim) {
     kritischAll: patients.reduce((n, p) => n + p.kritisch.length, 0),
   };
 
-  return { patients, summary, helpers, used, truthNow: trueCounts(sim), pearls: pearls(summary, patients) };
+  return { patients, summary, teams, helpers, used, truthNow: trueCounts(sim), pearls: pearls(summary, patients, teams) };
 }
 
 // Gesprächsimpulse nach PEARLS (Reaktion, Beschreibung, Analyse, Zusammenfassung),
 // gefüllt mit den Daten dieser Übung.
-function pearls(s, patients) {
+function pearls(s, patients, teams) {
   const analyse = [];
   const worst = patients.filter((p) => p.outcome === 'tot' || p.outcome === 'schlechter');
   for (const p of worst.slice(0, 3)) {
@@ -168,6 +221,14 @@ function pearls(s, patients) {
   if (s.ueber) analyse.push(`${s.ueber} Patient(en) wurden zu hoch gesichtet. Was hat die Übertriage ausgelöst, und was hat sie gekostet?`);
   if (s.ungesichtet) analyse.push(`${s.ungesichtet} Patient(en) blieben ohne Sichtungskategorie. Wie habt ihr den Überblick organisiert?`);
   if (!s.lagemeldung) analyse.push('Es gab keine Lagemeldung an die ILS. Wann wäre der richtige Zeitpunkt gewesen?');
+  const many = patients.filter((p) => p.crews.length > 2);
+  if (many.length) analyse.push(`Patient ${many[0].no} wurde von ${many[0].crews.length} Besatzungen versorgt (${many[0].crews.join(', ')}). Wie habt ihr euch übergeben?`);
+  const late = teams.filter((t) => t.firstAfter != null && t.firstAfter > 120).sort((a, b) => b.firstAfter - a.firstAfter)[0];
+  if (late) analyse.push(`${late.name} hatte nach dem Eintreffen erst nach ${Math.round(late.firstAfter / 60)} min eine Aufgabe. Wer hat eingewiesen?`);
+  const idle = teams.filter((t) => t.arriveT != null && !t.measures && !t.ils);
+  if (idle.length) analyse.push(`${idle.map((t) => t.name).join(', ')} kam nicht zum Einsatz. Woran lag das?`);
+  const never = teams.filter((t) => t.arriveT == null);
+  if (never.length) analyse.push(`${never.map((t) => t.name).join(', ')} ist nie eingetroffen. Wann hätte die Meldung an die ILS kommen müssen?`);
   if (s.schaedlich) analyse.push(`Es gab ${s.schaedlich} problematische Maßnahme(n). Welche Information hätte geholfen?`);
   const greens = patients.filter((p) => p.startSk === 'III' && SK_RANK[p.endSk] > 1);
   if (greens.length) analyse.push(`Grün gestartete Patienten (${greens.map((p) => p.no).join(', ')}) wurden schlechter. Wie habt ihr nachgesichtet?`);

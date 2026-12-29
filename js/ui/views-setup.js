@@ -6,6 +6,7 @@ import { SCENARIOS } from '../data/scenarios.js';
 import { LEVELS } from '../data/measures.js';
 import { listExercises, load } from '../store.js';
 import { sessions } from '../live.js';
+import { simulate } from '../engine.js';
 
 const ROLE = { player: 'Mitmachen', trainer: 'Leitung' };
 const when = (t) => new Date(t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
@@ -27,7 +28,7 @@ export function viewHome() {
     }
     <section class="choices">
       <button class="choice alt2" data-act="go" data-view="solo"><strong>Allein trainieren</strong><span class="muted">Eine ganze Lage auf diesem Gerät. Geht auch ohne Internet.</span></button>
-      ${preview ? '' : `<button class="choice alt" data-act="go" data-view="lead-setup"><strong>Übung leiten</strong><span class="muted">Gruppenübung starten: Alle machen mit dem eigenen Handy mit.</span></button>`}
+      ${preview ? '' : `<button class="choice alt" data-act="go" data-view="lead-setup"><strong>Übung leiten</strong><span class="muted">Gruppenübung Schritt für Schritt anlegen. Alle machen mit dem eigenen Handy mit.</span></button>`}
     </section>
     ${
       live.length || solo.length
@@ -42,13 +43,13 @@ export function viewHome() {
   </main>`;
 }
 
-function seg(name, options, value) {
+export function seg(name, options, value) {
   return `<div class="seg" role="radiogroup">${options
     .map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" data-change="form" ${String(value) === String(v) ? 'checked' : ''}><span>${esc(l)}</span></label>`)
     .join('')}</div>`;
 }
 
-function scenarioPicker(f, live) {
+export function scenarioPicker(f, heading) {
   const cards = SCENARIOS.map(
     (s) => `<label><input type="radio" name="scenario" value="${s.id}" data-change="form" ${f.scenario === s.id ? 'checked' : ''}><span class="card"><strong>${esc(s.name)}</strong><span class="muted small">${esc(s.kurz)}</span></span></label>`,
   ).join('');
@@ -58,21 +59,20 @@ function scenarioPicker(f, live) {
     : `<div class="panel stack">
         <label class="field"><span>Anzahl Patienten</span><input type="number" name="count" min="2" max="30" value="${esc(f.count)}" data-change="form" inputmode="numeric"></label>
         <div class="field"><span>Art der Lage</span>${seg('kontext', [['manv', 'Alle gleichzeitig (MANV)'], ['sandienst', 'Nacheinander (Sanitätsdienst)']], f.kontext)}</div></div>`;
-  return `<section class="stack"><h2>${live ? '1 · Szenario wählen' : 'Szenario wählen'}</h2><div class="scen" role="radiogroup" aria-label="Szenario">${cards}
+  return `<section class="stack"><h2>${heading}</h2><div class="scen" role="radiogroup" aria-label="Szenario">${cards}
     <label><input type="radio" name="scenario" value="zufall" data-change="form" ${f.scenario === 'zufall' ? 'checked' : ''}><span class="card"><strong>Zufällige Lage</strong><span class="muted small">Jedes Mal andere Patienten</span></span></label></div>${detail}</section>`;
 }
 
 const levelSeg = (f, name = 'level') => seg(name, LEVELS.filter((l) => l.id !== 'na').map((l) => [l.id, l.name]), f[name]);
 
 export const soloForm = () => (S.form.solo ||= { scenario: 'einstieg', level: 'san', phase: '5', helpers: 'auto', count: '6', kontext: 'manv' });
-export const leadForm = () => (S.form.lead ||= { scenario: 'kleinbus', level: 'san', phase: '10', hands: '1', karten: 'ja', trupps: '', count: '10', kontext: 'manv' });
 
 export function viewSolo() {
   const f = soloForm();
   return `${topbar({ title: 'Allein trainieren', left: backBtn() })}
   <main class="wrap narrow withbar">
     <form class="stack-lg" data-form="startSolo" data-key="solo">
-      ${scenarioPicker(f, false)}
+      ${scenarioPicker(f, 'Szenario wählen')}
       <details class="more"><summary>Anpassen <span class="muted">– Qualifikation, Tempo, Helfer:innen</span></summary><div class="stack-lg in">
         <section class="stack"><h3>Eure Qualifikation</h3>${levelSeg(f)}</section>
         <section class="stack"><h3>Tempo: Dauer einer Phase</h3>${seg('phase', [['3', '3 min'], ['5', '5 min'], ['10', '10 min'], ['15', '15 min']], f.phase)}<p class="muted small">Jeder Patient durchläuft fünf Phasen.</p></section>
@@ -83,40 +83,31 @@ export function viewSolo() {
   </main>`;
 }
 
-export function viewLeadSetup() {
-  const f = leadForm();
-  return `${topbar({ title: 'Übung leiten', left: backBtn() })}
-  <main class="wrap narrow withbar">
-    <form class="stack-lg" data-form="startLead" data-key="lead">
-      ${scenarioPicker(f, true)}
-      <section class="stack"><h2>2 · Wo sind die Patienten?</h2>${seg('karten', [['ja', 'Als Karten im Raum'], ['nein', 'Als Liste auf dem Handy']], f.karten)}
-        <p class="muted small">${f.karten === 'ja' ? 'Nummerierte Papierkarten liegen im Raum. Die Teilnehmenden gehen hin und scannen sie. Die Karten druckst du einmal und verwendest sie immer wieder.' : 'Ohne Vorbereitung: Alle sehen alle Patienten sofort auf dem Handy. Gut für kleine Gruppen oder einen schnellen Einstieg.'}</p></section>
-      <details class="more"><summary>Anpassen <span class="muted">– Tempo, Trupps, Besetzung</span></summary><div class="stack-lg in">
-        <section class="stack"><h3>Tempo: Dauer einer Phase</h3>${seg('phase', [['5', '5 min'], ['10', '10 min'], ['15', '15 min'], ['20', '20 min']], f.phase)}<p class="muted small">Fünf Phasen pro Patient. Du kannst jederzeit unterbrechen oder früher beenden.</p></section>
-        <section class="stack"><h3>Jede Person spielt</h3>${seg('hands', [['1', 'eine Helfer:in'], ['2', 'zwei Helfer:innen']], f.hands)}<p class="muted small">Zwei ist sinnvoll, wenn ihr weniger Personen als Patienten seid.</p></section>
-        <section class="stack"><h3>Trupps</h3><label class="field"><span>Namen, mit Komma getrennt</span><input type="text" name="trupps" value="${esc(f.trupps)}" placeholder="z. B. Trupp 1, Trupp 2" data-change="form"></label><p class="muted small">Leer lassen, wenn alle ihren Trupp selbst eintragen sollen.</p></section>
-        <section class="stack"><h3>Übliche Qualifikation</h3>${levelSeg(f)}<p class="muted small">Vorauswahl beim Beitritt. Jede Person kann ihre eigene angeben.</p></section>
-      </div></details>
-      ${load('pin') ? '' : `<section class="stack"><h2>3 · Leitungscode</h2><label class="field"><span>Schützt Übungen und Lösungen</span><input id="pin" type="password" name="pin" autocomplete="current-password" required></label><p class="muted small">Wird auf diesem Gerät gemerkt.</p></section>`}
-      <div class="startbar"><button class="btn primary block big" type="submit" ${S.busy ? 'disabled' : ''}>Übung anlegen</button></div>
-    </form>
-  </main>`;
+// Fahrzeugwahl nur, wenn die Leitung sie den Teilnehmenden überlässt
+function vehicleChoice(j, f) {
+  if (j.cfg.wahl !== 'selbst') return '';
+  const sim = simulate({ ...j.cfg, mode: 'live', events: j.events, clock: { start: null }, endedAt: null }, -1);
+  const us = sim.units.filter((u) => u.seats);
+  return `<section class="stack"><h3>Dein Fahrzeug</h3><div class="scen" role="radiogroup" aria-label="Fahrzeug">${us
+    .map((u) => {
+      const on = sim.people.filter((p) => p.unit === u.id);
+      const full = on.length >= u.seats;
+      return `<label><input type="radio" name="unit" value="${u.id}" data-change="form" ${f.unit === u.id && !full ? 'checked' : ''} ${full ? 'disabled' : ''}><span class="card ${full ? 'full' : ''}"><strong>${esc(u.name)}</strong><span class="muted small">${full ? 'voll besetzt' : `${u.seats - on.length} ${u.seats - on.length === 1 ? 'Platz' : 'Plätze'} frei`}${on.length ? ` · ${on.map((p) => esc(p.name)).join(', ')}` : ''}</span></span></label>`;
+    })
+    .join('')}</div></section>`;
 }
 
 export function viewJoin() {
   const j = S.join;
-  const f = (S.form.join ||= { name: load('name', ''), trupp: '', level: load('level') || j.cfg.level });
+  const f = (S.form.join ||= { name: load('name', ''), unit: '', level: load('level') || j.cfg.level });
   return `${topbar({ title: 'Mitmachen', left: backBtn() })}
   <main class="wrap narrow withbar">
     <form class="stack-lg" data-form="join" data-key="join">
       <section class="panel stack"><span class="label">Übung ${esc(j.code)}</span><h2>${esc(j.cfg.title)}</h2></section>
       <label class="field"><span>Dein Vorname oder Rufname</span><input id="joinname" type="text" name="name" maxlength="24" value="${esc(f.name)}" autocomplete="given-name" required data-change="form"></label>
-      <section class="stack"><h3>Dein Trupp</h3>${
-        j.cfg.trupps?.length
-          ? seg('trupp', j.cfg.trupps.map((t) => [t, t]), f.trupp)
-          : `<input id="jointrupp" type="text" name="trupp" maxlength="24" value="${esc(f.trupp)}" placeholder="z. B. Trupp 1 (kann leer bleiben)" aria-label="Trupp" data-change="form">`
-      }</section>
+      ${vehicleChoice(j, f)}
       <section class="stack"><h3>Deine Qualifikation</h3>${levelSeg(f)}<p class="muted small">Bestimmt, welche Maßnahmen du durchführen darfst.</p></section>
+      ${j.cfg.wahl === 'selbst' || !j.cfg.units?.some((u) => u.seats) ? '' : '<p class="notice">Auf welches Fahrzeug du kommst, legt die Übungsleitung fest.</p>'}
       <p class="muted small">Dein Name ist für Mitspielende und Übungsleitung sichtbar und wird nach rund 30 Tagen gelöscht.</p>
       <div class="startbar"><button class="btn primary block big" type="submit" ${S.busy ? 'disabled' : ''}>Mitmachen</button></div>
     </form>

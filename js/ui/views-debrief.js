@@ -5,6 +5,7 @@ import { topbar } from './views-run.js';
 import { evaluate, OUTCOME_LABEL } from '../evaluate.js';
 import { timeline } from './timeline.js';
 import { notes } from './views-lead.js';
+import { teamCards, teamMatrix } from './teams.js';
 import { SK, ITEMS } from '../data/measures.js';
 
 const VERDICT = { richtig: ['ok', 'richtig'], unter: ['bad', 'zu niedrig (Untertriage)'], ueber: ['warn', 'zu hoch (Übertriage)'] };
@@ -44,6 +45,7 @@ export function viewDebrief() {
     </section>
     <section class="panel stack"><h2>Verlauf</h2>${timeline(sim)}</section>
     ${live && notes(ex) ? `<section class="panel stack"><h2>Notizen aus der Übung</h2>${notes(ex)}</section>` : ''}
+    ${live && ev.teams.length ? `<section class="stack"><h2>Besatzungen</h2>${teamCards(ev.teams)}<div class="panel stack"><h3>Wer war wo?</h3>${teamMatrix(ev.teams, ev.patients)}</div></section>` : ''}
     <section class="stack"><h2>Patienten</h2>${ev.patients.map(patientCard).join('')}</section>
     <section class="panel pearls">
       <h2>Debriefing nach PEARLS</h2>
@@ -89,6 +91,7 @@ function patientCard(p) {
     : '<p class="muted small">Keine Maßnahmen.</p>';
   return `<details class="pe">${head}<div class="in">
     <p class="small"><b>Lernziel:</b> ${esc(p.lernziel)}</p>
+    ${p.crews.length ? `<p class="small"><b>Versorgt durch:</b> ${p.crews.map(esc).join(', ')}</p>` : ''}
     ${verlauf}
     <div class="checks">${checks.join('')}</div>
     ${verpasst}

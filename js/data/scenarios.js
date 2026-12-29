@@ -22,6 +22,7 @@ const SEG = (n, trigger, delay, count = 4) => ({
 });
 
 export const UNIT_TYPES = {
+  TRUPP: 'Trupp vor Ort, ohne Transportmöglichkeit',
   RTW: 'Rettungswagen – transportiert jede Sichtungskategorie',
   KTW: 'Krankentransportwagen – geeignet für SK II und III',
   NEF: 'Notarzt-Einsatzfahrzeug – bringt eine Notärztin mit',
@@ -121,7 +122,7 @@ export const SCENARIOS = [
     art: 'sandienst',
     ils: 'pool',
     stufe: 'san',
-    lage: 'Open-Air-Konzert bei 34 °C. Ihr betreibt mit zwei Helfer:innen die Unfallhilfsstelle (UHS). Patienten kommen nacheinander. Rettungswagen und Notarzt müsst ihr bei der ILS nachfordern.',
+    lage: 'Open-Air-Konzert bei 34 °C. Ihr betreibt die Unfallhilfsstelle (UHS). Patienten kommen nacheinander. Rettungswagen und Notarzt müsst ihr bei der ILS nachfordern.',
     lernziele: ['Mehrere Patienten parallel führen', 'Rechtzeitig nachfordern', 'Hitzenotfälle und internistische Notfälle erkennen'],
     helpers: 2,
     kits: ['sanrucksack', 'o2einheit', 'aed', 'getraenke'],
@@ -143,7 +144,7 @@ export const SCENARIOS = [
     art: 'sandienst',
     ils: 'pool',
     stufe: 'san',
-    lage: 'Tanzabend im Bürgerhaus, etwa 400 Gäste. Ihr seid als Sanitätsdienst (zwei Helfer:innen) mit Sanitätsrucksack, Sauerstoff und AED im Saal.',
+    lage: 'Tanzabend im Bürgerhaus, etwa 400 Gäste. Ihr seid als Sanitätsdienst mit Sanitätsrucksack, Sauerstoff und AED im Saal.',
     lernziele: ['Brustschmerz ernst nehmen und früh nachfordern', 'Reanimation mit AED', 'Ressourcen bei parallelen Einsätzen'],
     helpers: 2,
     kits: ['sanrucksack', 'o2einheit', 'aed'],

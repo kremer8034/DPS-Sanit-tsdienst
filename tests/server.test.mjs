@@ -58,12 +58,16 @@ test('Ablauf: Beitritt, Start, Handlung, Pause, Ende, Löschen', opt, async () =
   const me = ps[0];
   const ev = { type: 'm', p: 1, m: 'puls', h: [me.pid] };
   assert.match((await call(`a=event&code=${code}`, { token: me.token, after: 1, ev })).error, /noch nicht begonnen/);
+  // Einteilung auf Fahrzeuge geht schon vor dem Start, aber nur durch die Leitung
+  assert.equal((await call(`a=event&code=${code}`, { token: me.token, after: 0, ev: { type: 'assign', pid: me.pid, u: 'rtw1' } })).status, 403);
+  const as = await call(`a=event&code=${code}`, { token, after: 0, ev: { type: 'assign', pid: me.pid, u: 'rtw1' } });
+  assert.deepEqual([as.events.at(-1).pid, as.events.at(-1).u], [me.pid, 'rtw1']);
   await wait(5200);
-  const ok = await call(`a=event&code=${code}`, { token: me.token, after: 1, ev: { ...ev, unfug: '<script>' } });
-  assert.equal(ok.seq, 2);
+  const ok = await call(`a=event&code=${code}`, { token: me.token, after: 2, ev: { ...ev, unfug: '<script>' } });
+  assert.equal(ok.seq, 3);
   assert.equal(ok.events[0].by, me.pid);
   assert.equal('unfug' in ok.events[0], false);
-  const stale = await call(`a=event&code=${code}`, { token: me.token, after: 1, ev });
+  const stale = await call(`a=event&code=${code}`, { token: me.token, after: 2, ev });
   assert.equal(stale.status, 409);
   assert.equal(stale.retry, true);
   assert.equal(stale.events.length, 1);

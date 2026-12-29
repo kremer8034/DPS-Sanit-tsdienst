@@ -8,11 +8,12 @@ Jeder Patient durchläuft fünf Phasen. Am Ende jeder Phase zählt, welche Maßn
 
 **Gruppenübung (live).** Alle machen mit dem eigenen Handy mit.
 
-1. Die Übungsleitung wählt ein Szenario und legt die Übung an (dafür braucht sie den Leitungscode).
-2. Der Beamer zeigt einen QR-Code. Die Teilnehmenden scannen ihn und tragen Vorname, Trupp und Qualifikation ein.
-3. Nummerierte Patientenkarten liegen im Raum. Wer zu einer Karte geht, scannt sie oder tippt die Nummer ein. Alternativ zeigt das Handy alle Patienten als Liste.
-4. Die Leitung sieht live, wem es bald schlechter geht und was fehlt. Sie kann unterbrechen, Durchsagen machen, Fahrzeuge schicken, Patienten nachlegen und Zustände ändern.
-5. Nach dem Ende steuert sie am Beamer die Nachbesprechung: Zeitraffer, Ergebnis, einzelne Patienten, Gesprächsimpulse nach PEARLS.
+1. Die Übungsleitung legt die Übung in vier Schritten an: Szenario, Ablauf, Fahrzeuge, Prüfen. Die App schlägt passend zur Teilnehmerzahl vor, welche Fahrzeuge besetzt sind und wann sie eintreffen. Zum Anlegen braucht sie den Leitungscode.
+2. Der Beamer zeigt einen QR-Code. Die Teilnehmenden scannen ihn und tragen Vorname und Qualifikation ein. Die Leitung teilt sie auf die Fahrzeuge ein (antippen, ziehen oder automatisch) oder lässt sie selbst wählen.
+3. Jede Besatzung ist erst mit ihrem Fahrzeug vor Ort und bringt dessen Material mit. Bis dahin sieht sie Anfahrt und Funkmeldungen.
+4. Nummerierte Patientenkarten liegen im Raum. Wer zu einer Karte geht, scannt sie oder tippt die Nummer ein. Alternativ zeigt das Handy alle Patienten als Liste.
+5. Die Leitung sieht live, wem es bald schlechter geht und was fehlt. Sie kann unterbrechen, Durchsagen machen, Fahrzeuge schicken, Patienten nachlegen und Zustände ändern.
+6. Nach dem Ende steuert sie am Beamer die Nachbesprechung: Zeitraffer, Ergebnis, Zusammenarbeit der Besatzungen, einzelne Patienten, Gesprächsimpulse nach PEARLS.
 
 **Allein trainieren.** Eine ganze Lage auf einem Gerät, auch ohne Internet. Die Uhr hält an, wenn man die App verlässt.
 
@@ -36,6 +37,7 @@ Der Server führt nur Protokoll: Er nummeriert Ereignisse und stempelt sie mit d
 api/index.php          Übungsserver (Ereignisprotokoll, Zugänge)
 js/engine.js           Simulation: Zustand = f(Übung, Protokoll, Zeit)
 js/live.js             Verbindung zum Server
+js/plan.js             Fahrzeugplan und Einteilung der Besatzungen
 js/evaluate.js         Auswertung und PEARLS-Impulse
 js/data/               Fälle, Maßnahmen, Szenarien
 js/ui/                 Ansichten (run = Teilnehmende und Training, lead = Leitung, beamer)
@@ -51,7 +53,7 @@ Die Datenbank liegt in `dps-data/` im Heimatverzeichnis, also außerhalb des Web
 
 ### Datenschutz
 
-Gespeichert werden Vor- oder Rufname, Trupp, Qualifikation und das Übungsprotokoll. Übungen werden rund 30 Tage nach dem Anlegen gelöscht (beim nächsten Betrieb der App); die Leitung kann sie sofort löschen. Es gibt keine Cookies und keine Dienste Dritter.
+Gespeichert werden Vor- oder Rufname, Fahrzeug, Qualifikation und das Übungsprotokoll. Übungen werden rund 30 Tage nach dem Anlegen gelöscht (beim nächsten Betrieb der App); die Leitung kann sie sofort löschen. Es gibt keine Cookies und keine Dienste Dritter.
 
 Der Leitungscode schützt das Anlegen von Übungen und die Fallbibliothek vor neugierigen Blicken. Die Falldaten selbst stecken in der App, damit sie ohne Internet läuft. Wer technisch versiert ist, kann sie dort finden.
 

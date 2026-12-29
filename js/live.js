@@ -71,8 +71,8 @@ export async function createLive(cfg, pin) {
   return r.code;
 }
 
-export async function joinLive(code, { name, trupp, level, title }) {
-  const r = await request(`a=join&code=${code}`, { name, trupp, level });
+export async function joinLive(code, { name, unit, level, title }) {
+  const r = await request(`a=join&code=${code}`, { name, level, ...(unit ? { unit } : {}) });
   remember({ code, role: 'player', token: r.token, pid: r.pid, name, title });
 }
 
