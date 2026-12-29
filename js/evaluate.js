@@ -83,7 +83,8 @@ export function evaluate(ex, sim) {
   const possible = (m) => levelRank(MEASURE[m].level) <= best;
   const nameOf = Object.fromEntries(sim.helpers.map((h) => [h.id, h.name]));
   const teams = evaluateTeams(sim);
-  const patients = sim.patients.map((sp) => {
+  // Wer beim Ende der Übung noch gar nicht da war, zählt nicht mit
+  const patients = sim.patients.filter((sp) => sp.status !== 'wartet').map((sp) => {
     const c = sp.case;
     const startSk = c.zustaende[c.start].sk;
     const endSk = sp.sk;
@@ -159,10 +160,9 @@ export function evaluate(ex, sim) {
     };
   });
 
-  const arrived = patients.filter((p) => sim.patients.find((s) => s.no === p.no).status !== 'wartet');
-  const triaged = arrived.filter((p) => p.triage);
-  const allTriagedAt = arrived.length && triaged.length === arrived.length
-    ? Math.max(...arrived.map((p) => sim.patients.find((s) => s.no === p.no).arrival + p.triage.t))
+  const triaged = patients.filter((p) => p.triage);
+  const allTriagedAt = patients.length && triaged.length === patients.length
+    ? Math.max(...patients.map((p) => sim.patients.find((s) => s.no === p.no).arrival + p.triage.t))
     : null;
 
   const firstIls = sim.ils.filter((e) => e.t + 60 <= sim.t).sort((a, b) => a.t - b.t)[0] || null;
@@ -197,39 +197,43 @@ export function evaluate(ex, sim) {
     unter: count((p) => p.triage?.verdict === 'unter'),
     ueber: count((p) => p.triage?.verdict === 'ueber'),
     richtig: count((p) => p.triage?.verdict === 'richtig'),
-    ungesichtet: arrived.length - triaged.length,
+    ungesichtet: patients.length - triaged.length,
     allTriagedAt,
     lagemeldung,
     schaedlich: patients.reduce((n, p) => n + p.schaedlich.length, 0),
     kritischOk: patients.reduce((n, p) => n + p.kritisch.filter((k) => k.status === 'ok').length, 0),
-    kritischAll: patients.reduce((n, p) => n + p.kritisch.length, 0),
+    // Vorher abtransportiert oder Frist noch nicht abgelaufen: weder Erfolg noch Versäumnis
+    kritischAll: patients.reduce((n, p) => n + p.kritisch.filter((k) => ['ok', 'spaet', 'fehlt'].includes(k.status)).length, 0),
   };
 
-  return { patients, summary, teams, helpers, used, truthNow: trueCounts(sim), pearls: pearls(summary, patients, teams) };
+  return { patients, summary, teams, helpers, used, truthNow: trueCounts(sim), pearls: pearls(summary, patients, teams, ex.ils === 'pool') };
 }
 
 // Gesprächsimpulse nach PEARLS (Reaktion, Beschreibung, Analyse, Zusammenfassung),
 // gefüllt mit den Daten dieser Übung.
-function pearls(s, patients, teams) {
+const pat = (n) => (n === 1 ? 'Ein Patient' : `${n} Patienten`);
+const names = (list) => list.map((t) => t.name).join(', ').replace(/, ([^,]*)$/, ' und $1');
+
+function pearls(s, patients, teams, pool) {
   const analyse = [];
   const worst = patients.filter((p) => p.outcome === 'tot' || p.outcome === 'schlechter');
   for (const p of worst.slice(0, 3)) {
     const v = p.verpasst[0];
-    analyse.push(`Patient ${p.no} hat sich verschlechtert${v ? ` (Ende Phase ${v.phase} fehlte: ${v.text})` : ''}. Was hat euch in dem Moment davon abgehalten?`);
+    analyse.push(`Patient ${p.no} ${p.outcome === 'tot' ? 'ist verstorben' : 'hat sich verschlechtert'}${v ? ` (Ende Phase ${v.phase} fehlte: ${v.text})` : ''}. Was hat euch in dem Moment davon abgehalten?`);
   }
-  if (s.unter) analyse.push(`${s.unter} Patient(en) wurden zu niedrig gesichtet. Welche mSTaRT-Kriterien waren schwer zu erheben?`);
-  if (s.ueber) analyse.push(`${s.ueber} Patient(en) wurden zu hoch gesichtet. Was hat die Übertriage ausgelöst, und was hat sie gekostet?`);
-  if (s.ungesichtet) analyse.push(`${s.ungesichtet} Patient(en) blieben ohne Sichtungskategorie. Wie habt ihr den Überblick organisiert?`);
-  if (!s.lagemeldung) analyse.push('Es gab keine Lagemeldung an die ILS. Wann wäre der richtige Zeitpunkt gewesen?');
+  if (s.unter) analyse.push(`${pat(s.unter)} ${s.unter === 1 ? 'wurde' : 'wurden'} zu niedrig gesichtet. Welche mSTaRT-Kriterien waren schwer zu erheben?`);
+  if (s.ueber) analyse.push(`${pat(s.ueber)} ${s.ueber === 1 ? 'wurde' : 'wurden'} zu hoch gesichtet. Was hat die Übertriage ausgelöst, und was hat sie gekostet?`);
+  if (s.ungesichtet) analyse.push(`${pat(s.ungesichtet)} ${s.ungesichtet === 1 ? 'blieb' : 'blieben'} ohne Sichtungskategorie. Wie habt ihr den Überblick organisiert?`);
+  if (!s.lagemeldung) analyse.push(`Es gab keine ${pool ? 'Nachforderung bei der' : 'Lagemeldung an die'} ILS. Wann wäre der richtige Zeitpunkt gewesen?`);
   const many = patients.filter((p) => p.crews.length > 2);
   if (many.length) analyse.push(`Patient ${many[0].no} wurde von ${many[0].crews.length} Besatzungen versorgt (${many[0].crews.join(', ')}). Wie habt ihr euch übergeben?`);
   const late = teams.filter((t) => t.firstAfter != null && t.firstAfter > 120).sort((a, b) => b.firstAfter - a.firstAfter)[0];
   if (late) analyse.push(`${late.name} hatte nach dem Eintreffen erst nach ${Math.round(late.firstAfter / 60)} min eine Aufgabe. Wer hat eingewiesen?`);
   const idle = teams.filter((t) => t.arriveT != null && !t.measures && !t.ils);
-  if (idle.length) analyse.push(`${idle.map((t) => t.name).join(', ')} kam nicht zum Einsatz. Woran lag das?`);
+  if (idle.length) analyse.push(`${names(idle)} ${idle.length === 1 ? 'kam' : 'kamen'} nicht zum Einsatz. Woran lag das?`);
   const never = teams.filter((t) => t.arriveT == null);
-  if (never.length) analyse.push(`${never.map((t) => t.name).join(', ')} ist nie eingetroffen. Wann hätte die Meldung an die ILS kommen müssen?`);
-  if (s.schaedlich) analyse.push(`Es gab ${s.schaedlich} problematische Maßnahme(n). Welche Information hätte geholfen?`);
+  if (never.length) analyse.push(`${names(never)} ${never.length === 1 ? 'ist' : 'sind'} nie eingetroffen. Wann hätte die Meldung an die ILS kommen müssen?`);
+  if (s.schaedlich) analyse.push(`Es gab ${s.schaedlich === 1 ? 'eine problematische Maßnahme' : `${s.schaedlich} problematische Maßnahmen`}. Welche Information hätte geholfen?`);
   const greens = patients.filter((p) => p.startSk === 'III' && SK_RANK[p.endSk] > 1);
   if (greens.length) analyse.push(`Grün gestartete Patienten (${greens.map((p) => p.no).join(', ')}) wurden schlechter. Wie habt ihr nachgesichtet?`);
   if (!analyse.length) analyse.push('Was hat besonders gut funktioniert, und wie lässt es sich in den Einsatz übertragen?');

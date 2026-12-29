@@ -2,7 +2,7 @@
 // vollständig aus Konfiguration + Ereignisprotokoll + Zeitpunkt. Dadurch lässt
 // sich jede Übung jederzeit (auch nach dem Neuladen) exakt rekonstruieren und
 // nachträglich auswerten.
-import { MEASURE, ITEMS, KITS, DEFAULT_FINDINGS, DEAD_FINDINGS, levelRank } from './data/measures.js';
+import { MEASURE, ITEMS, KITS, SK, DEFAULT_FINDINGS, DEAD_FINDINGS, levelRank } from './data/measures.js';
 import { CASE } from './data/cases.js';
 
 export const PHASES = 5;
@@ -93,8 +93,8 @@ function buildInstances(ex, T) {
   const out = [];
   for (const e of ex.events) {
     if (e.type !== 'm' || e.t > T) continue;
+    if (!Object.hasOwn(MEASURE, e.m) || (e.m === 'triage' && !Object.hasOwn(SK, e.sk))) continue;
     const def = MEASURE[e.m];
-    if (!def) continue;
     const done = e.t + def.dur;
     const stopT = stops[e.id] ?? Infinity;
     const cancelled = stopT < done;
@@ -119,6 +119,9 @@ function simPatient(ex, pat, list, sets, T) {
 
   const transport = list.filter((i) => i.m === 'transport' && !i.cancelled).sort(byDone)[0] || null;
   const leftT = transport && transport.done <= T ? transport.done : null;
+
+  // Fährt der Patient ab, bricht ab, was an ihm noch in Arbeit ist
+  if (leftT != null) for (const i of list) if (!i.cancelled && i.done > leftT) Object.assign(i, { cancelled: true, stopT: leftT, end: leftT });
 
   const isDone = (m, b) => list.some((i) => i.m === m && !i.cancelled && i.done <= b && (!i.def.ongoing || i.end > b));
   const missingOf = (when, b) =>
@@ -195,6 +198,14 @@ function simPatient(ex, pat, list, sets, T) {
     // Was man sofort sieht, wenn die Maßnahme in diesem Zustand wirkt (nicht erst am Phasenende)
     for (const [tok, vis] of Object.entries(st.sofort || {})) {
       if (tok.split('|').some((m) => isDone(m, x))) Object.assign(f, vis);
+    }
+    if (f.atmung === DEFAULT_FINDINGS.atmung && f.af > 20) f.atmung = 'beschleunigt';
+    if (c.befund.blutungStark && !f.blutungStark && !st.dead && f.bodycheck === c.befund.bodycheck) f.bodycheck += ' Die Blutung steht inzwischen.';
+    // Wer nicht wach wird, kann nichts angeben und nicht mitmachen
+    if (['U', 'P'].includes(f.avpu)) {
+      f.schmerz = 'nicht zu erfragen';
+      f.befast = 'nicht prüfbar, Patient reagiert nicht';
+      if (!['U', 'P'].includes(c.befund.avpu || 'A') && !c.zustaende[c.start].dead) f.anamnese = `Patient antwortet nicht mehr. Bereits bekannt bzw. von Umstehenden: ${f.anamnese}`;
     }
     if (f.avpu !== 'A') f.orient = 'nicht prüfbar';
     else f.orient ??= f.gcs === 15 ? 'ja' : 'nein, nicht vollständig';
@@ -302,6 +313,9 @@ export const slotId = (pid, k) => (k ? `${pid}~${k}` : pid);
 // Angemeldete Personen mit Fahrzeug und Eintreffzeit. Wer auf einem Fahrzeug sitzt,
 // ist erst mit ihm vor Ort; ohne Fahrzeug sofort. Wer schon da ist, bleibt da,
 // auch wenn die Leitung die Person später umsetzt.
+// Von der Leitung abgemeldet (doppelt angemeldet, nicht erschienen)
+export const OFF = 'abgemeldet';
+
 export function crewList(ex, units, T) {
   const byId = Object.fromEntries(units.map((u) => [u.id, u]));
   const list = [];
@@ -318,6 +332,10 @@ export function crewList(ex, units, T) {
     } else if (e.type === 'assign') {
       const p = list.find((x) => x.pid === e.pid);
       if (!p) continue;
+      if (e.u === OFF) {
+        list.splice(list.indexOf(p), 1);
+        continue;
+      }
       p.unit = byId[e.u] ? e.u : null;
       if (ex.clock.start == null || e.t < 0 || p.arriveT == null || p.arriveT > e.t) p.arriveT = arrival(p.unit, e.t);
     }
@@ -453,6 +471,9 @@ export function canStart(ex, sim, pNo, mId, opts = {}) {
     }
   }
 
+  const leaving = running.find((i) => i.m === 'transport');
+  if (leaving && T + def.dur > leaving.done) return { ok: false, reason: 'Der Patient fährt vorher ab' };
+
   const need = def.helpers || 1;
   const free = sim.helpers.filter((h) => !h.busy);
   const qualified = (h) => levelRank(h.level) >= levelRank(def.level);
@@ -512,8 +533,11 @@ export function nextId(ex) {
   return ex.seq;
 }
 
+// Auf Zehntel abrunden: Aufgerundet läge die Handlung kurz in der Zukunft und wäre noch unsichtbar
+export const stamp = (t) => Math.floor(t * 10 + 1e-6) / 10;
+
 export function addEvent(ex, ev) {
-  const e = { id: nextId(ex), ...ev, t: Math.round(ev.t * 10) / 10 };
+  const e = { id: nextId(ex), ...ev, t: stamp(ev.t) };
   ex.events.push(e);
   return e;
 }

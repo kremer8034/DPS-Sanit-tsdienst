@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CASES, CASE } from '../js/data/cases.js';
-import { MEASURE, ABCDE, SK, ITEMS, KITS, DEFAULT_FINDINGS } from '../js/data/measures.js';
+import { MEASURES, MEASURE, ABCDE, SK, ITEMS, KITS, DEFAULT_FINDINGS } from '../js/data/measures.js';
 import { SCENARIOS } from '../js/data/scenarios.js';
-import { simulate, canStart, addEvent, mstartResult, PHASES, canIls, trend } from '../js/engine.js';
+import { simulate, canStart, addEvent, mstartResult, PHASES, canIls, trend, OFF } from '../js/engine.js';
 import { createExercise, mixCases, randomSetup } from '../js/exercise.js';
 import { evaluate } from '../js/evaluate.js';
 import { suggestPlan, seatsOf, planToUnits, autoAssign } from '../js/plan.js';
@@ -466,4 +466,78 @@ test('Fälle widersprechen sich nicht: Keine gute Regel verlangt eine Maßnahme,
   const praxis = CASES.filter((c) => c.quelle === 'leitfaden');
   assert.equal(praxis.length, 35);
   for (const c of praxis) assert.match(c.id, /^(SL|\d|[A-E])-\d$/);
+});
+
+test('Bewusstlose geben keine Schmerzstärke an, FAST ist nicht prüfbar, schnelle Atmung heißt nicht normal', () => {
+  for (const c of CASES) {
+    for (const id of Object.keys(c.zustaende)) {
+      const ex = createExercise({ mode: 'live', title: 'x', patients: [{ case: c.id }], units: [], phaseMin: 5, startAt: 0 });
+      addEvent(ex, { type: 'set', p: 1, to: id, t: 1 });
+      const f = simulate(ex, 2).patients[0].findings;
+      if (['U', 'P'].includes(f.avpu)) assert.deepEqual([typeof f.schmerz, /nicht prüfbar/.test(f.befast)], ['string', true], `${c.id}/${id}`);
+      if (f.af > 24) assert.doesNotMatch(f.atmung, /^normal/, `${c.id}/${id}`);
+    }
+  }
+});
+
+test('Abfahrt: was am Patienten noch in Arbeit ist, bricht ab; Aussichtsloses wird nicht mehr begonnen', () => {
+  const ex = createExercise({ mode: 'solo', scenarioId: 'kleinbus', phaseMin: 5, startAt: 0 });
+  addEvent(ex, { type: 'm', t: 1, p: 4, m: 'transport', u: 'ktw1', h: ['h1'] });
+  assert.equal(canStart(ex, simulate(ex, 60), 4, 'bodycheck').reason, 'Der Patient fährt vorher ab');
+  assert.ok(canStart(ex, simulate(ex, 60), 4, 'waerme').ok);
+  addEvent(ex, { type: 'm', t: 60, p: 4, m: 'bodycheck', h: ['h2'] });
+  const s = simulate(ex, 122);
+  assert.ok(s.patients[3].measures[1].cancelled);
+  assert.equal(s.helpers[1].busy, null);
+});
+
+test('Früh beendet: noch nicht eingetroffene Patienten und offene Fristen zählen nicht als Versäumnis', () => {
+  const ex = createExercise({ mode: 'solo', scenarioId: 'openair', phaseMin: 5, startAt: 0 });
+  ex.endedAt = 100;
+  const { summary, patients } = evaluate(ex, simulate(ex, 1e6));
+  assert.equal(patients.length, 2);
+  assert.deepEqual([summary.patients, summary.ungesichtet, summary.kritischAll], [2, 2, 0]);
+});
+
+test('Abgemeldete Personen verschwinden aus der Übung', () => {
+  const ex = createExercise({ mode: 'live', scenarioId: 'einstieg', units: [], phaseMin: 5, startAt: 0 });
+  for (const pid of ['pa', 'pb']) addEvent(ex, { type: 'join', pid, name: pid, level: 'san', t: -1 });
+  addEvent(ex, { type: 'assign', pid: 'pa', u: OFF, t: -1 });
+  const s = simulate(ex, 5);
+  assert.deepEqual([s.people.map((p) => p.pid), s.helpers.map((h) => h.id)], [['pb'], ['pb']]);
+});
+
+test('Unbekannte Sichtungskategorie oder Maßnahme im Protokoll wird übergangen', () => {
+  const ex = createExercise({ mode: 'solo', scenarioId: 'einstieg', phaseMin: 5, startAt: 0 });
+  addEvent(ex, { type: 'm', t: 1, p: 1, m: 'triage', sk: 'lila', h: ['h1'] });
+  addEvent(ex, { type: 'm', t: 1, p: 1, m: 'constructor', h: ['h1'] });
+  assert.equal(simulate(ex, 50).instances.length, 0);
+});
+
+test('Zufallslage: Schon ab 4 Patienten ist jemand schwer verletzt', () => {
+  for (const n of [4, 5, 6, 8, 10]) assert.ok(mixCases(n).some((id) => CASE[id].sk === 'I'), `${n} Patienten`);
+});
+
+test('Zufällig gespielte Übungen: Material nie negativ, niemand doppelt gebunden, Auswertung geht auf', () => {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  for (let run = 0; run < 40; run++) {
+    const ex = createExercise({ mode: 'solo', scenarioId: pick(SCENARIOS).id, phaseMin: 5, startAt: 0 });
+    for (let t = 0; t < 2400; t += rnd() * 40) {
+      const s = simulate(ex, t);
+      if (s.ended) break;
+      assert.ok(Object.values(s.inventory).every((n) => n >= 0));
+      for (const h of s.helpers) assert.ok(h.intervals.filter((x) => x.from <= t && t < x.to).length < 2);
+      const m = pick(MEASURES).id;
+      const p = pick(s.patients).no;
+      const u = m === 'transport' ? pick(s.units.filter((x) => x.free))?.id : undefined;
+      const c = canStart(ex, s, p, m, { unit: u });
+      if (c.ok) addEvent(ex, { type: 'm', p, m, h: c.helpers, t, ...(u ? { u } : {}), ...(m === 'triage' ? { sk: pick(['I', 'II', 'III', 'ex']) } : {}) });
+      const ils = canIls(ex, simulate(ex, t));
+      if (rnd() < 0.05 && ils.ok) addEvent(ex, { type: 'ils', h: ils.helpers, t, ...(ex.ils === 'pool' ? { req: { RTW: 1 } } : { counts: { I: 1 } }) });
+    }
+    const e = evaluate(ex, simulate(ex, 1e6)).summary;
+    assert.equal(e.richtig + e.unter + e.ueber + e.ungesichtet, e.patients);
+  }
 });

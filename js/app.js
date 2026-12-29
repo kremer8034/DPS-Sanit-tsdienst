@@ -9,13 +9,13 @@ import { viewBeamer, tickReplay } from './ui/views-beamer.js';
 import { viewDebrief } from './ui/views-debrief.js';
 import { viewLibrary, viewHelp, caseDetailHtml } from './ui/views-info.js';
 import { icon } from './ui/h.js';
-import { simulate, simTime, canStart, canIls, addEvent, runningOn, exerciseEnd } from './engine.js';
+import { simulate, simTime, canStart, canIls, addEvent, runningOn, exerciseEnd, OFF } from './engine.js';
 import { createExercise, randomSetup, rid } from './exercise.js';
 import { TYPES, MAX_SEATS, planToUnits, autoAssign } from './plan.js';
 import { MEASURE } from './data/measures.js';
 import { saveExercise, loadExercise, deleteExercise, save, load, remove } from './store.js';
 import { signal, unlockAudio, setMuted, isMuted, keepAwake } from './sound.js';
-import { L, act, connect, disconnect, control, createLive, joinLive, checkPin, peek, poll, sessions, forget } from './live.js';
+import { L, act, settled, connect, disconnect, control, createLive, joinLive, checkPin, peek, poll, sessions, forget } from './live.js';
 
 const app = document.getElementById('app');
 const toastsEl = document.getElementById('toasts');
@@ -47,7 +47,8 @@ let dirty = false;
 let shown = ''; // zuletzt gezeigte Ansicht samt Dialog
 
 function doRender() {
-  if (pressing || dragging) {
+  // Beim Scannen nicht neu zeichnen, sonst reißt das Kamerabild ab
+  if (pressing || dragging || (S.sheet?.type === 'scan' && document.getElementById('scanvideo'))) {
     dirty = true;
     return;
   }
@@ -84,7 +85,12 @@ function doRender() {
 }
 
 onRender(doRender, () => {
-  toastsEl.innerHTML = S.toasts.map((t) => `<div class="toast ${t.kind}" role="status">${esc(t.text)}</div>`).join('');
+  // Stehende Meldungen nicht neu aufbauen, sonst blinken sie und werden doppelt vorgelesen
+  for (const el of [...toastsEl.children]) if (!S.toasts.some((t) => String(t.id) === el.dataset.id)) el.remove();
+  for (const t of S.toasts) {
+    if (toastsEl.querySelector(`[data-id="${t.id}"]`)) continue;
+    toastsEl.insertAdjacentHTML('beforeend', `<div class="toast ${t.kind}" data-id="${t.id}">${esc(t.text)}</div>`);
+  }
 });
 
 function sheetHtml() {
@@ -99,7 +105,7 @@ function sheetHtml() {
   else if (s.type === 'beamer')
     inner = `<h2>Beamer-Ansicht</h2><p class="muted">Code der Übung eingeben. Dieser Bildschirm zeigt dann den Beitritts-Code, die Übungsuhr und später die Nachbesprechung.</p><form class="row nowrap" data-form="beamer"><input id="beamcode" class="codein" type="text" name="code" maxlength="5" placeholder="CODE" autocapitalize="characters" autocomplete="off" aria-label="Code der Übung"><button class="btn primary big" type="submit">Öffnen</button></form>`;
   else if (s.type === 'pin')
-    inner = `<h2>Leitungscode</h2><p class="muted">Die Fallbibliothek enthält alle Lösungen und ist der Übungsleitung vorbehalten.</p><form class="stack" data-form="pin"><input id="pinin" type="password" name="pin" autocomplete="current-password" aria-label="Leitungscode" required><button class="btn primary block" type="submit">Weiter</button></form>`;
+    inner = `<h2>Leitungscode</h2><p class="muted">${s.again ? 'Zum Anlegen der neuen Übung bitte den Leitungscode eingeben.' : 'Die Fallbibliothek enthält alle Lösungen und ist der Übungsleitung vorbehalten.'}</p><form class="stack" data-form="pin"><input id="pinin" type="password" name="pin" autocomplete="current-password" aria-label="Leitungscode" required><button class="btn primary block" type="submit">Weiter</button></form>`;
   else if (s.type === 'confirm') {
     const [title, text, go] = {
       end: ['Übung beenden?', 'Die Uhr wird angehalten und die Auswertung erstellt.', 'endSolo'],
@@ -146,12 +152,15 @@ const editing = () => {
 
 // ───────────── Taktgeber ─────────────
 
+let heard = null; // zuletzt angesagter Stand; Neuzeichnen zwischendurch darf keine Meldung verschlucken
+let moving = false; // Beamer wechselt zur Folgeübung
+
 function tick() {
   if (dirty && !pressing && !dragging) doRender();
-  if (!S.ex || !LIVE.includes(S.view)) return;
-  const prev = S.sim;
+  if (!S.ex || !LIVE.includes(S.view)) return void (heard = null);
   const sim = simulate(S.ex, simTime(S.ex));
-  if (prev) announce(prev, sim);
+  if (heard?.ex === S.ex) announce(heard.sim, sim);
+  heard = { ex: S.ex, sim };
   S.sim = sim;
   if (sim.ended && S.ex.endedAt == null) {
     if (!isLive()) {
@@ -163,8 +172,11 @@ function tick() {
   else updateLive(sim.t);
   if (S.view === 'beamer') {
     const next = S.ex.events.findLast((e) => e.type === 'beam' && e.view === 'next');
-    if (next) openLive(next.to, 'beamer');
-    else tickReplay(app);
+    if (!next) tickReplay(app);
+    else if (!moving) {
+      moving = true;
+      openLive(next.to, 'beamer').finally(() => setTimeout(() => (moving = false), 3000));
+    }
   }
 }
 
@@ -212,7 +224,9 @@ function announce(prev, sim) {
   for (const u of sim.units) {
     if (prev.units.find((x) => x.id === u.id)?.status === 'anfahrt' && u.status === 'vorort') {
       signal('arrive');
-      if (S.view !== 'beamer') toast(`${u.name} ist eingetroffen.`, 'accent');
+      // Das eigene Fahrzeug ist oben schon gemeldet
+      const own = live && player && sim.people.find((p) => p.pid === L.pid)?.unit === u.id;
+      if (S.view !== 'beamer' && !own) toast(`${u.name} ist eingetroffen.`, 'accent');
     }
   }
   for (const p of sim.patients) {
@@ -220,7 +234,7 @@ function announce(prev, sim) {
     if (p.status === 'wartet' || (was && was.status !== 'wartet')) continue;
     signal('patient');
     if (L.role === 'trainer') toast(S.ex.karten ? `Jetzt Karte ${p.no} auslegen.` : `Patient ${p.no} ist da.`, 'accent');
-    else if (S.view !== 'beamer' && !(live && S.ex.karten)) toast(`Neuer Patient: Patient ${p.no}`, 'accent');
+    else if (S.view !== 'beamer') toast(live && S.ex.karten ? `Neuer Patient gemeldet: Nummer ${p.no}` : `Neuer Patient: Patient ${p.no}`, 'accent');
   }
   if (sim.messages.length > prev.messages.length && L.role !== 'trainer') {
     signal('arrive');
@@ -284,7 +298,7 @@ async function openLive(code, role) {
   const s = sessions().find((x) => x.code === code && x.role === role);
   if (role !== 'beamer' && !s) return false;
   try {
-    await connect({ code, role, token: s?.token, pid: s?.pid, name: s?.name });
+    if (!(await connect({ code, role, token: s?.token, pid: s?.pid, name: s?.name }))) return false;
   } catch (e) {
     if (e.status === 404 && s) forget(code, role);
     toast(e.message);
@@ -380,6 +394,15 @@ function lead(ev, note) {
   if (r.error) return toast(r.error);
   if (note) toast(note);
   render();
+}
+
+// Neue Übung mit demselben Szenario; Beamer und Handys werden mitgenommen
+async function followUp() {
+  const { events, clock, cv, endedAt, offset, ...cfg } = S.debrief.ex;
+  const code = await createLive({ ...cfg, created: Date.now() }, load('pin'));
+  act(() => ({ type: 'beam', view: 'next', to: code }));
+  if (!(await settled())) toast('Beamer und Handys wurden nicht erreicht. Bitte den neuen Code dort eingeben.');
+  await openLive(code, 'trainer');
 }
 
 async function busy(fn) {
@@ -519,6 +542,12 @@ const A = {
     forget(d.code, d.role);
     render();
   },
+  rejoin: () => {
+    const code = L.code;
+    forget(code, 'player');
+    disconnect();
+    startJoin(code);
+  },
   nextLive: (d) => {
     S.lastUnit = S.sim?.people.find((p) => p.pid === L.pid)?.unit || null; // Fahrzeug in die Folgeübung mitnehmen
     disconnect();
@@ -542,10 +571,12 @@ const A = {
   },
   planAdd: (d) => {
     const plan = leadForm().plan;
-    const n = plan.filter((u) => u.type === d.type).length + 1;
+    const base = d.type === 'TRUPP' ? 'Trupp' : d.type;
+    let n = plan.filter((u) => u.type === d.type).length + 1;
+    while (plan.some((u) => u.name === `${base} ${n}`)) n++;
     const free = Array.from({ length: 99 }, (_, i) => `n${i + 1}`).find((id) => !plan.some((u) => u.id === id));
     const late = plan.find((u) => u.when !== 'start')?.when || 'ils';
-    plan.push({ id: free, name: `${d.type === 'TRUPP' ? 'Trupp' : d.type} ${n}`, type: d.type, when: d.type === 'TRUPP' ? 'start' : late, min: d.type === 'TRUPP' ? 0 : 5, seats: TYPES[d.type].seats, transport: TYPES[d.type].transport });
+    plan.push({ id: free, name: `${base} ${n}`, type: d.type, when: d.type === 'TRUPP' ? 'start' : late, min: d.type === 'TRUPP' ? 0 : 5, seats: TYPES[d.type].seats, transport: TYPES[d.type].transport });
     render();
     document.getElementById(`u.name.${free}`)?.scrollIntoView({ block: 'center' });
   },
@@ -564,6 +595,10 @@ const A = {
     render();
   },
   assign: (d) => assign(S.move, d.u),
+  signOff: (d) => {
+    S.move = null;
+    lead({ type: 'assign', pid: d.pid, u: OFF }, 'Person abgemeldet.');
+  },
   autoAssign: () => {
     for (const a of autoAssign(S.sim.people, S.sim.units)) act(() => ({ type: 'assign', pid: a.pid, u: a.unit }));
     S.move = null;
@@ -577,28 +612,22 @@ const A = {
     try {
       await control(d.op);
       render();
+      return true;
     } catch (e) {
       toast(e.message);
+      return false;
     }
   },
   endLive: async () => {
     closeSheet();
-    await A.ctl({ op: 'end' });
-    A.tab({ tab: 'beamer' });
+    if (await A.ctl({ op: 'end' })) A.tab({ tab: 'beamer' });
   },
   delLive: async () => {
-    await A.ctl({ op: 'delete' });
+    if (!(await A.ctl({ op: 'delete' }))) return closeSheet();
     A.home();
     toast('Übung gelöscht.');
   },
-  againLive: () =>
-    busy(async () => {
-      const { events, clock, endedAt, offset, ...cfg } = S.debrief.ex;
-      const code = await createLive({ ...cfg, created: Date.now() }, load('pin'));
-      act(() => ({ type: 'beam', view: 'next', to: code })); // Beamer und Handys zur neuen Übung führen
-      await new Promise((ok) => setTimeout(ok, 1200));
-      await openLive(code, 'trainer');
-    }),
+  againLive: () => (load('pin') ? busy(followUp) : openSheet({ type: 'pin', again: true })),
   leadPat: (d) => openSheet({ type: 'leadPat', p: +d.p }),
   setState: (d) => {
     lead({ type: 'set', p: +d.p, to: d.to }, `Patient ${d.p} geändert.`);
@@ -668,6 +697,7 @@ const F = {
   leadNext: (fd) => {
     const f = leadForm();
     f.people = clamp(f.people, 1, 80, 8);
+    f.count = clamp(f.count, 2, 30, 10);
     if (f.step < 4) {
       ensurePlan(f);
       f.step++;
@@ -713,7 +743,9 @@ const F = {
       const pin = String(fd.get('pin')).trim();
       await checkPin(pin);
       save('pin', pin);
-      go('library');
+      if (!S.sheet?.again) return go('library');
+      S.sheet = null;
+      await followUp();
     }),
   msg: (fd, form) => {
     lead({ type: 'msg', text: String(fd.get('text')).trim() }, 'Durchsage gesendet.');

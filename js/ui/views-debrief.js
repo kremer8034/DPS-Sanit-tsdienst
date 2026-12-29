@@ -28,7 +28,7 @@ export function viewDebrief() {
       ${tile(s.tot, 'verstorben', s.tot ? 'bad' : 'ok')}
       ${tile(s.schlechter, 'verschlechtert', s.schlechter ? 'bad' : '')}
       ${tile(s.besser, 'gebessert', s.besser ? 'ok' : '')}
-      ${tile(`${s.richtig}/${s.patients - s.ungesichtet}`, 'richtig gesichtet')}
+      ${tile(`${s.richtig}/${s.patients}`, 'richtig gesichtet')}
       ${tile(s.unter, 'Untertriage', s.unter ? 'bad' : 'ok')}
       ${tile(s.allTriagedAt != null ? fmt(s.allTriagedAt) : '–', 'alle gesichtet nach')}
       ${tile(`${s.kritischOk}/${s.kritischAll}`, 'zeitkritische Maßnahmen rechtzeitig')}

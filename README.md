@@ -14,7 +14,7 @@ Jeder Patient durchläuft fünf Phasen. Am Ende jeder Phase zählt, welche Maßn
 2. Der Beamer zeigt einen QR-Code. Die Teilnehmenden scannen ihn und tragen Vorname und Qualifikation ein. Die Leitung teilt sie auf die Fahrzeuge ein (antippen, ziehen oder automatisch) oder lässt sie selbst wählen.
 3. Jede Besatzung ist erst mit ihrem Fahrzeug vor Ort und bringt dessen Material mit. Bis dahin sieht sie Anfahrt und Funkmeldungen.
 4. Nummerierte Patientenkarten liegen im Raum. Wer zu einer Karte geht, scannt sie oder tippt die Nummer ein. Alternativ zeigt das Handy alle Patienten als Liste.
-5. Die Leitung sieht live, wem es bald schlechter geht und was fehlt. Sie kann unterbrechen, Durchsagen machen, Fahrzeuge schicken, Patienten nachlegen und Zustände ändern.
+5. Die Leitung sieht live, wem es bald schlechter geht und was fehlt. Sie kann unterbrechen, Durchsagen machen, Fahrzeuge schicken, Patienten nachlegen und Zustände ändern. Doppelt angemeldete Personen meldet sie wieder ab.
 6. Nach dem Ende steuert sie am Beamer die Nachbesprechung: Zeitraffer, Ergebnis, Zusammenarbeit der Besatzungen, einzelne Patienten, Gesprächsimpulse nach PEARLS.
 
 **Allein trainieren.** Eine ganze Lage auf einem Gerät, auch ohne Internet. Die Uhr hält an, wenn man die App verlässt.

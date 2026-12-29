@@ -24,7 +24,7 @@ let toastId = 0;
 export function toast(text, kind = '') {
   const id = ++toastId;
   S.toasts.push({ id, text, kind });
-  if (S.toasts.length > 3) S.toasts.shift();
+  if (S.toasts.length > 2) S.toasts.shift();
   toastFn();
   setTimeout(() => {
     S.toasts = S.toasts.filter((t) => t.id !== id);

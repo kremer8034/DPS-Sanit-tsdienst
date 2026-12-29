@@ -5,6 +5,9 @@ import { SK } from '../data/measures.js';
 export const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+// Was der Patient sagt; Beschreibungen wie „(stöhnt)“ stehen ohne Anführungszeichen
+export const speech = (s) => (!s ? '' : `<p class="speech">${/^\([^)]*\)$/.test(s) ? esc(s.slice(1, -1)) : `„${esc(s)}“`}</p>`);
+
 // Sekunden → m:ss bzw. h:mm:ss
 export function fmt(sec) {
   if (sec == null || !isFinite(sec)) return '–';

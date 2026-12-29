@@ -5,8 +5,8 @@
 // im Hintergrund gesendet. Hat sich inzwischen etwas geändert, prüft das Gerät
 // die Handlung gegen den neuen Stand und sendet erneut oder verwirft sie.
 import { S, render, toast } from './ui/state.js';
-import { load, save } from './store.js';
-import { simulate, simTime } from './engine.js';
+import { load, save, remove } from './store.js';
+import { simulate, simTime, stamp } from './engine.js';
 
 export const L = { code: null, role: null, token: null, pid: null, online: true, joined: false };
 
@@ -94,6 +94,7 @@ function remember(s) {
 }
 export function forget(code, role) {
   save('live', sessions().filter((x) => !(x.code === code && x.role === role)));
+  if (role === 'player') remove(`found.${code}`);
 }
 
 // ───────────── Verbinden und abgleichen ─────────────
@@ -101,14 +102,16 @@ export function forget(code, role) {
 const lastSeq = () => confirmed.at(-1)?.id || 0;
 
 export async function connect({ code, role, token = null, pid = null, name = '' }) {
-  disconnect();
+  // Erst laden, dann wechseln: Schlägt es fehl, läuft die bisherige Übung weiter
   const g = generation;
   const r = await peek(code);
-  if (g !== generation) return;
+  if (g !== generation) return false;
+  disconnect();
   Object.assign(L, { code, role, token, pid, name, online: true });
   S.ex = { ...r.cfg, mode: 'live', id: code, events: [], clock: { start: null, pausedAt: null, pausedMs: 0 }, endedAt: null };
   apply(r);
   schedule();
+  return true;
 }
 
 export function disconnect() {
@@ -132,9 +135,15 @@ function apply(r) {
   }
   bestRtt *= 1.01;
   for (const e of r.events || []) if (e.id > lastSeq()) confirmed.push(e);
+  const known = new Set(confirmed.map((e) => e.cid).filter(Boolean));
+  pending = pending.filter((p) => !known.has(p.ev.cid));
+  // Eine überholte Antwort darf Start, Pause oder Ende nicht zurückdrehen
   const c = r.clock;
-  ex.clock = { start: c.start, pausedAt: c.pausedAt, pausedMs: c.pausedMs };
-  ex.endedAt = c.ended;
+  if (c.v >= (ex.cv || 0)) {
+    ex.cv = c.v;
+    ex.clock = { start: c.start, pausedAt: c.pausedAt, pausedMs: c.pausedMs };
+    ex.endedAt = c.ended;
+  }
   merge();
 }
 
@@ -199,10 +208,17 @@ export function act(make) {
   const sim = simulate(S.ex, simTime(S.ex));
   const ev = make(S.ex, sim);
   if (ev.error) return ev;
-  pending.push({ id: `tmp${++tmp}`, ev, make, t: Math.round(sim.t * 10) / 10, since: Date.now() });
+  ev.cid = Math.random().toString(36).slice(2, 12);
+  pending.push({ id: `tmp${++tmp}`, ev, make, t: stamp(sim.t), since: Date.now() });
   merge();
   flush();
   return ev;
+}
+
+// Wartet, bis alles gesendet ist (höchstens ms).
+export async function settled(ms = 10000) {
+  for (const end = Date.now() + ms; pending.length && Date.now() < end; ) await new Promise((ok) => setTimeout(ok, 100));
+  return !pending.length;
 }
 
 export const isPending = (id) => typeof id === 'string';
@@ -225,17 +241,19 @@ async function flush() {
       if (g !== generation) return;
       failures = 0;
       L.online = true;
-      pending.shift();
       apply(r);
+      pending = pending.filter((x) => x !== p);
+      merge();
       render();
     } catch (e) {
       if (g !== generation) return;
+      if (e.data?.retry) apply(e.data);
+      if (!pending.includes(p)) continue; // war schon angekommen
       if (e.data?.retry) {
-        apply(e.data);
         const ex = { ...S.ex, events: confirmed };
         const again = p.make(ex, simulate(ex, simTime(ex)));
         if (again.error) drop(p, `Nicht möglich: ${again.error}`);
-        else p.ev = again;
+        else p.ev = { ...again, cid: p.ev.cid };
       } else if (e.status === 0) {
         noteFailure(e);
         if (Date.now() - p.since > GIVE_UP) drop(p, 'Keine Verbindung – die letzte Handlung wurde nicht übernommen.');

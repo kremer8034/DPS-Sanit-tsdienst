@@ -1,6 +1,6 @@
 // Fallbibliothek und Anleitung.
 import { S, VIDEO } from './state.js';
-import { esc, fmtDur, skTag, icon } from './h.js';
+import { esc, speech, fmtDur, skTag, icon } from './h.js';
 import { topbar, mstartHelp, rulesHelp, schemeHelp } from './views-run.js';
 import { ILS_DUR } from '../engine.js';
 import { CASES, CASE } from '../data/cases.js';
@@ -52,7 +52,7 @@ export function caseDetailHtml(id) {
   return `<h2>${esc(c.id)} · ${esc(c.titel)}</h2>
     <div class="row">${skTag(c.sk)}<span class="tag plain">${esc(c.kategorie)}</span>${c.quelle === 'leitfaden' ? `<span class="tag plain">Praxisfall ${esc(c.id)}</span>` : ''}</div>
     <p><b>Lagebild:</b> ${esc(c.befund.bild)}</p>
-    ${c.befund.aeusserung ? `<p class="speech">„${esc(c.befund.aeusserung)}“</p>` : ''}
+    ${speech(c.befund.aeusserung)}
     <p class="small"><b>Lernziel:</b> ${esc(c.lernziel)}</p>
     <p class="small"><b>Hinweis für die Übungsleitung:</b> ${esc(c.hinweis)}</p>
     <p class="small muted"><b>Ausgangsbefunde:</b> ${fl(base)}</p>
@@ -77,7 +77,8 @@ export function viewHelp() {
     </section>
     <section class="prose">
       <h2>Mitmachen</h2>
-      <p><a href="${VIDEO}">Einführungsvideo ansehen</a> – vier Minuten, auch zum Verschicken.</p>
+      <p><a class="btn" href="${VIDEO}">Einführungsvideo ansehen</a></p>
+      <p>Vier Minuten, auch zum Verschicken.</p>
       <ol><li>QR-Code am Beamer mit der Handykamera scannen, Vornamen und Qualifikation eintragen. Dein Fahrzeug teilt dir die Leitung zu, oder du wählst es selbst.</li><li>Warten, bis dein Fahrzeug eintrifft. Den Funk hörst du schon mit.</li><li>Zu einer Patientenkarte gehen, scannen oder Nummer eintippen.</li><li>Untersuchen, behandeln, sichten, übergeben. Untersuchungen und Maßnahmen sind nach 1. Minute und ABCDE geordnet; ein Tipp auf den Buchstaben zeigt nur diesen Bereich. Solange deine Uhr läuft, bist du gebunden.</li><li>Unter „Funk“ die Lagemeldung absetzen – sonst kommt keine Verstärkung. Der Funkspruch dauert ${ILS_DUR} Sekunden.</li></ol>
     </section>
     <section class="prose">

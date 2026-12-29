@@ -176,7 +176,7 @@ function append(array $r, float $t, array $body): int
 {
     if ($r['seq'] >= MAX_EVENTS) throw new Stop(['error' => 'Übung ist zu groß geworden.'], 409);
     $seq = $r['seq'] + 1;
-    q('INSERT INTO ev(code, seq, t, body) VALUES(?, ?, ?, ?)', [$r['code'], $seq, round($t, 1), json_encode($body, JSON_UNESCAPED_UNICODE)]);
+    q('INSERT INTO ev(code, seq, t, body) VALUES(?, ?, ?, ?)', [$r['code'], $seq, floor($t * 10 + 1e-6) / 10, json_encode($body, JSON_UNESCAPED_UNICODE)]);
     q('UPDATE ex SET seq = ? WHERE code = ?', [$seq, $r['code']]);
     return $seq;
 }
@@ -200,7 +200,7 @@ function cleanEvent(array $ev): array
     $int = fn($v) => is_int($v) && $v >= 0 && $v < 100000 ? $v : throw new Stop(['error' => 'Ungültige Zahl'], 400);
     $o = ['type' => $id($ev['type'] ?? null)];
     foreach (['p', 'ref'] as $k) if (isset($ev[$k])) $o[$k] = $int($ev[$k]);
-    foreach (['m', 'sk', 'u', 'to', 'caseId', 'view', 'pid'] as $k) if (isset($ev[$k])) $o[$k] = $id($ev[$k]);
+    foreach (['m', 'sk', 'u', 'to', 'caseId', 'view', 'pid', 'cid'] as $k) if (isset($ev[$k])) $o[$k] = $id($ev[$k]);
     if (isset($ev['text'])) $o['text'] = text($ev['text'], 300);
     if (isset($ev['h'])) {
         if (!is_array($ev['h']) || count($ev['h']) > 4) throw new Stop(['error' => 'Ungültige Helfer'], 400);
@@ -258,6 +258,8 @@ function aEvent(string $code, array $in): array
         $r = row($code);
         $trainer = isTrainer($r, $in['token'] ?? null);
         $type = $ev['type'];
+        // Kam nur die Antwort nicht an, sendet das Gerät dieselbe Handlung (cid) noch einmal
+        if (isset($ev['cid']) && q('SELECT 1 FROM ev WHERE code = ? AND instr(body, ?) > 0', [$code, '"cid":"' . $ev['cid'] . '"'])->fetchColumn()) return snapshot($r, max(0, $after));
         if (!$trainer) {
             $pid = q('SELECT pid FROM person WHERE code = ? AND tok = ?', [$code, hash('sha256', (string) ($in['token'] ?? ''))])->fetchColumn();
             if (!$pid) throw new Stop(['error' => 'Du bist auf diesem Gerät nicht angemeldet.'], 403);

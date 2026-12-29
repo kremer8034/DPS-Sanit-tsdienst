@@ -97,3 +97,11 @@ test('Gleichzeitigkeit: Von 30 gleichzeitigen Handlungen auf demselben Stand gew
   assert.equal(rs.filter((r) => r.status === 200).length, 1);
   assert.equal(rs.filter((r) => r.retry).length, 29);
 });
+
+test('Verlorene Antwort: dieselbe Handlung zweimal gesendet zählt einmal', opt, async () => {
+  const { code, token } = await started();
+  const ev = { type: 'note', text: 'Gute Übergabe', cid: 'abc123' };
+  const a = await call(`a=event&code=${code}`, { token, after: 0, ev });
+  const b = await call(`a=event&code=${code}`, { token, after: 0, ev });
+  assert.deepEqual([a.seq, b.status, b.seq, b.events.filter((e) => e.type === 'note').length], [2, 200, 2, 1]);
+});

@@ -71,13 +71,10 @@ export function mixCases(count, dist = { I: 0.15, II: 0.2, III: 0.6, ex: 0.05 },
   const pools = {};
   for (const c of Object.values(CASE)) if (c.kontext.includes(kontext)) (pools[c.sk] ||= []).push(c.id);
   const want = {};
-  let sum = 0;
-  for (const k of Object.keys(dist)) {
-    want[k] = Math.floor(count * dist[k]);
-    sum += want[k];
-  }
-  const order = ['III', 'II', 'I', 'ex'];
-  for (let i = 0; sum < count; i++, sum++) want[order[i % order.length]]++;
+  for (const k of Object.keys(dist)) want[k] = Math.floor(count * dist[k] + 1e-9);
+  // Rest nach größtem Bruchteil: So ist auch in kleinen Lagen jemand schwer verletzt
+  const rest = Object.keys(dist).sort((a, b) => count * dist[b] - want[b] - (count * dist[a] - want[a]));
+  for (let i = 0, open = count - Object.values(want).reduce((a, b) => a + b, 0); i < open; i++) want[rest[i % rest.length]]++;
   const out = [];
   for (const k of Object.keys(want)) {
     const pool = pools[k] || [];

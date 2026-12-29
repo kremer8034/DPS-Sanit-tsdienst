@@ -1,6 +1,6 @@
 // Übungsansicht für das Training auf einem Gerät und für Teilnehmende der Live-Übung.
 import { S } from './state.js';
-import { esc, fmt, fmtLeft, fmtDur, skTag, icon } from './h.js';
+import { esc, speech, fmt, fmtLeft, fmtDur, skTag, icon } from './h.js';
 import { MEASURES, MEASURE, ABCDE, FINDINGS, formatFinding, ITEMS, SK, levelRank } from '../data/measures.js';
 import { UNIT_TYPES } from '../data/scenarios.js';
 import { canStart, canIls, runningOn, ILS_DUR, PHASES } from '../engine.js';
@@ -35,6 +35,7 @@ export const backBtn = (act = 'home', label = 'Zurück') => `<button class="icon
 export function viewRun() {
   const { ex, sim } = S;
   const live = isLive();
+  if (live && !mePerson(sim)) return signedOff(ex);
   if (live && !sim.started) return lobby(ex, sim);
   if (live && !sim.ended && !sim.helpers.some((h) => h.pid === L.pid)) return onTheWay(ex, sim);
   const paused = ex.clock.pausedAt != null;
@@ -98,6 +99,11 @@ function myVehicle(ex, sim) {
   return `<section class="panel stack"><span class="label">Dein Fahrzeug</span><h2>${esc(u.name)}</h2><p>${ms.length ? `Mit ${ms.map(esc).join(', ')}` : 'Bisher ohne Kolleg:innen'}</p><p class="muted">${etaText(u, sim)}</p></section>`;
 }
 
+function signedOff(ex) {
+  return `${topbar({ title: ex.title, sub: esc(L.name || '') })}
+  <main class="wrap narrow stack-lg"><section class="panel stack center"><h2>Du bist abgemeldet.</h2><p class="muted">Die Übungsleitung hat dich aus der Übung genommen, zum Beispiel weil du doppelt angemeldet warst.</p><button class="btn primary big" data-act="rejoin">Neu anmelden</button><button class="btn ghost" data-act="home">Zur Startseite</button></section></main>`;
+}
+
 // Besatzung wartet, bis ihr Fahrzeug eintrifft
 function onTheWay(ex, sim) {
   const p = mePerson(sim);
@@ -120,7 +126,7 @@ function onTheWay(ex, sim) {
 
 function lobby(ex, sim) {
   const counting = ex.clock.start != null;
-  const n = ex.events.filter((e) => e.type === 'join').length;
+  const n = sim.people.length;
   return `${topbar({ title: ex.title, sub: esc(L.name || ''), right: `<button class="iconbtn" data-act="sheet" data-type="menu" aria-label="Menü">${icon.menu}</button>` })}
   <main class="wrap narrow stack-lg">
     <section class="panel stack center">
@@ -232,7 +238,7 @@ function patientDetail(ex, sim, sp) {
       <div class="scene">
         ${phase ? `<span class="label">${phase}</span>` : ''}
         <p class="bild">${esc(f.bild)}</p>
-        ${f.aeusserung ? `<p class="speech">„${esc(f.aeusserung)}“</p>` : ''}
+        ${speech(f.aeusserung)}
         ${sp.visible.length ? `<div class="mini"><span class="muted small">Versorgt mit:</span>${sp.visible.map((v) => `<span class="run-chip on">${esc(v)}</span>`).join('')}</div>` : ''}
         ${sp.status === 'transportiert' ? `<div class="notice">Übergeben an ${esc(sim.units.find((u) => u.id === sp.transport?.ev.u)?.name || 'Rettungsmittel')} bei ${fmt(sp.leftT)}.</div>` : ''}
       </div>
@@ -353,7 +359,7 @@ function materialTab(sim) {
     .filter(([k]) => inv[k] != null)
     .map(([k, it]) => `<div class="${inv[k] <= 0 ? 'empty' : ''}"><span>${esc(it.name)}</span><b>${inv[k]}</b></div>`)
     .join('');
-  return `<div class="stack"><h2>Material vor Ort</h2><p class="muted">Gilt für alle gemeinsam. Verbrauchtes ist weg. Sauerstoffflasche, AED und Beatmungsbeutel sind belegt, solange sie benutzt werden.</p><div class="inv">${rows}</div></div>`;
+  return `<div class="stack"><h2>Material vor Ort</h2><p class="muted">Gilt für alle gemeinsam. Verbrauchtes ist weg. Sauerstoffflasche, AED und Beatmungsbeutel sind belegt, solange sie benutzt werden. Abfahrende Fahrzeuge lassen ihr Material hier.</p><div class="inv">${rows}</div></div>`;
 }
 
 function lageTab(ex, sim) {

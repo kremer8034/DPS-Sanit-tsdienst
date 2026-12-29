@@ -1,6 +1,6 @@
 // Offline-Betrieb: App-Dateien werden beim ersten Aufruf zwischengespeichert.
 // Bei jeder Änderung an den Dateien VERSION erhöhen.
-const VERSION = 'dps-v7';
+const VERSION = 'dps-v8';
 const FILES = [
   './',
   'index.html',
@@ -49,8 +49,9 @@ self.addEventListener('activate', (e) => {
 });
 
 // Erst Netz (damit Updates ankommen), sonst der Zwischenspeicher. Der Übungsserver
-// (api/) wird nie zwischengespeichert, Video und Druckdatei lädt der Browser direkt. Eine 403-Seite beim Aufruf der App ist die
-// Bot-Prüfung des Webhosters: Sie muss durchkommen, sonst bliebe der Server gesperrt.
+// (api/) wird nie zwischengespeichert, Video und Druckdatei lädt der Browser direkt.
+// Eine 403-Seite beim Aufruf der App ist die Bot-Prüfung des Webhosters: Sie muss
+// durchkommen, sonst bliebe der Server gesperrt.
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || /\/(api|einfuehrung|druck)\//.test(url.pathname)) return;
@@ -64,6 +65,6 @@ self.addEventListener('fetch', (e) => {
         caches.open(VERSION).then((c) => c.put(e.request, copy));
         return res;
       })
-      .catch(() => cached().then((r) => r || caches.match('index.html'))),
+      .catch(() => cached().then((r) => r || (e.request.mode === 'navigate' ? caches.match('index.html') : Response.error()))),
   );
 });

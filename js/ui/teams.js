@@ -33,6 +33,8 @@ export function crewBoard(ex, sim) {
       <div class="chips">${list.map((p) => chip(p, sim)).join('') || '<span class="muted small">niemand</span>'}</div>
       ${moving && (moving.unit || 'none') !== id ? `<button class="btn sm primary" data-act="assign" data-u="${id}">${esc(moving.name)} ${id === 'none' ? 'herausnehmen' : 'hierher'}</button>` : ''}
     </section>`;
+  // Abmelden nur, solange die Person noch nichts getan hat – sonst fehlte sie in der Auswertung
+  const idle = moving && !ex.events.some((e) => (e.h || []).some((h) => h.split('~')[0] === moving.pid));
   const crews = sim.units.filter((u) => u.seats > 0 || people.some((p) => p.unit === u.id) || (S.allUnits && u.type !== 'NEF'));
   const hidden = sim.units.filter((u) => !crews.includes(u) && u.type !== 'NEF');
   const open = people.filter((p) => !p.unit);
@@ -42,7 +44,7 @@ export function crewBoard(ex, sim) {
       ${open.length || !crews.length || moving?.unit ? lane('none', 'Noch nicht eingeteilt', 'Ohne Fahrzeug sind sie von Beginn an vor Ort.', open, null, 'open') : ''}
       ${crews.map((u) => lane(u.id, esc(u.name), `${esc(u.type)} · ${etaText(u, sim)}`, people.filter((p) => p.unit === u.id), u.seats)).join('')}
     </div>
-    <div class="row">${open.length ? `<button class="btn" data-act="autoAssign">Freie Plätze automatisch füllen</button>` : ''}${hidden.length ? `<button class="btn ghost" data-act="showUnits">Auch ${hidden.map((u) => esc(u.name)).join(', ')} besetzen</button>` : ''}</div>
+    <div class="row">${open.length ? `<button class="btn" data-act="autoAssign">Freie Plätze automatisch füllen</button>` : ''}${hidden.length ? `<button class="btn ghost" data-act="showUnits">Auch ${hidden.map((u) => esc(u.name)).join(', ')} besetzen</button>` : ''}${idle ? `<button class="btn ghost" data-act="signOff" data-pid="${moving.pid}">${esc(moving.name)} abmelden (doppelt oder nicht da)</button>` : ''}</div>
   </div>`;
 }
 

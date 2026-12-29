@@ -42,7 +42,7 @@ function during(ex, sim) {
   ${paused ? '<div class="b-pause">Übung unterbrochen</div>' : ''}
   <div class="b-cols">
     <section class="stack"><span class="label">Funk und Ereignisse</span>${items.length ? items.map((x, i) => `<div class="b-feed ${x.kind} ${i ? '' : 'new'}"><span class="mono">${fmt(x.t)}</span><span>${esc(x.text)}</span></div>`).join('') : `<p class="lead">${esc(ex.lage)}</p>`}</section>
-    <section class="stack"><span class="label">Fahrzeuge</span>${units.length ? `<div class="b-units ${units.length > (paused ? 5 : 6) ? 'many' : ''}">${units.map((u) => `<div class="b-unit ${u.status}"><b>${esc(u.name)}</b><span>${u.status === 'anfahrt' ? cd(u.arriveT) : u.status === 'beladen' ? 'übernimmt Patient' : u.transport ? 'bereit' : 'vor Ort'}</span></div>`).join('')}</div>` : `<p class="lead muted">Noch keine Kräfte alarmiert.</p>`}</section>
+    <section class="stack"><span class="label">Fahrzeuge</span>${units.length ? `<div class="b-units ${units.length > (paused ? 5 : 6) ? 'many' : ''}">${units.map((u) => `<div class="b-unit ${u.status}"><b>${esc(u.name.replace(/ \(.*\)$/, ''))}</b><span>${u.status === 'anfahrt' ? cd(u.arriveT) : u.status === 'beladen' ? 'übernimmt Patient' : u.transport ? 'bereit' : 'vor Ort'}</span></div>`).join('')}</div>` : `<p class="lead muted">Noch keine Kräfte alarmiert.</p>`}</section>
   </div>`;
 }
 
@@ -89,7 +89,8 @@ export function tickReplay(root) {
   const cover = root.querySelector('[data-cover]');
   if (!cover) return;
   const b = beamEvent();
-  if (!run || run.id !== b.id) run = { id: b.id, at: Date.now() + 1200, feed: feed(S.sim), n: -1 };
+  const id = `${L.code}:${b.id}`;
+  if (!run || run.id !== id) run = { id, at: Date.now() + 1200, feed: feed(S.sim), n: -1 };
   const f = Math.max(0, Math.min(1, (Date.now() - run.at) / REPLAY));
   const t = f * S.sim.t;
   cover.style.left = `${100 * f}%`;

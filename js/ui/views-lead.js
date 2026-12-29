@@ -55,7 +55,7 @@ function lobby(ex, sim) {
         ${ps.length ? crewBoard(ex, sim) : '<p class="muted">Noch niemand. Zeige den QR-Code am Beamer oder auf diesem Gerät. Wer sich anmeldet, erscheint hier und du teilst ein Fahrzeug zu.</p>'}
         <div class="panel stack"><h3>Vor dem Start</h3><ol class="steps">
           <li>Beamer-Fenster auf den großen Bildschirm ziehen (oder am Beamer-PC öffnen).</li>
-          ${ex.karten ? `<li>Patientenkarten 1 bis ${ex.patients.length} im Raum verteilen. <button class="btn sm" data-act="go" data-view="karten">Karten und Ablageplan</button></li>` : ''}
+          ${ex.karten ? `<li>Patientenkarten 1 bis ${ex.patients.length} im Raum verteilen${ex.patients.some((p) => p.arrival) ? ' – Karten für später eintreffende Patienten behältst du, die App sagt dir, wann' : ''}. <button class="btn sm" data-act="go" data-view="karten">Karten und Ablageplan</button></li>` : ''}
           <li>Lage vorlesen und Regeln erklären. Den ersten Durchgang als Testspiel nutzen.</li></ol></div>
       </section>
     </div>
@@ -103,7 +103,7 @@ function patientsTab(ex, sim) {
   const open = active.filter((p) => !p.triage).length;
   const danger = sim.patients.filter((p) => risk(p) >= 1).length;
   return `<div class="tiles">
-      <div class="tile ${danger ? 'bad' : 'ok'}"><span class="big">${danger}</span><span class="muted small">werden ohne Hilfe schlechter</span></div>
+      <div class="tile ${danger ? 'bad' : 'ok'}"><span class="big">${danger}</span><span class="muted small">${danger === 1 ? 'wird' : 'werden'} ohne Hilfe schlechter</span></div>
       <div class="tile"><span class="big">${open}</span><span class="muted small">noch nicht gesichtet</span></div>
       <div class="tile"><span class="big">${sim.helpers.filter((h) => h.pid && !h.busy).length}</span><span class="muted small">Helfer:innen frei</span></div>
       <div class="tile"><span class="big">${sim.ils.length}</span><span class="muted small">Funksprüche an die ILS</span></div>
