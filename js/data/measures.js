@@ -79,6 +79,7 @@ export const KITS = {
 //  ongoing   läuft nach Ablauf weiter, bis sie beendet wird (bindet ggf. Helfer und Ausstattung)
 //  bindsHelper  laufende Maßnahme bindet die Helfer dauerhaft
 //  endedBy   laufende Maßnahme endet automatisch, wenn eine dieser Maßnahmen abgeschlossen ist
+//  sicht     am Patienten für alle sichtbar, sobald erledigt (lage: ersetzt die vorige Lagerung)
 //  requires  diese Maßnahme muss vorher abgeschlossen sein
 export const MEASURES = [
   // Sichtung & Organisation
@@ -105,34 +106,34 @@ export const MEASURES = [
 
   // Atemweg & Atmung
   { id: 'atemwege', cat: 'atem', name: 'Atemwege freimachen (Kopf überstrecken / Esmarch)', dur: 15, level: 'sanh' },
-  { id: 'ssl', cat: 'atem', name: 'Stabile Seitenlage', dur: 45, level: 'sanh' },
+  { id: 'ssl', cat: 'atem', name: 'Stabile Seitenlage', dur: 45, level: 'sanh', sicht: 'stabile Seitenlage', lage: true },
   { id: 'absaugen', cat: 'atem', name: 'Absaugen', dur: 30, level: 'san' },
-  { id: 'guedel', cat: 'atem', name: 'Guedel-Tubus einlegen', dur: 30, level: 'san', material: { guedel: 1 } },
-  { id: 'o2', cat: 'atem', name: 'Sauerstoffgabe über Maske', dur: 30, level: 'san', material: { o2maske: 1, o2flasche: 1 }, ongoing: true },
-  { id: 'beatmung', cat: 'atem', name: 'Beutel-Masken-Beatmung', dur: 20, level: 'san', material: { beutel: 1 }, ongoing: true, bindsHelper: true },
-  { id: 'hlw', cat: 'atem', name: 'Herz-Lungen-Wiederbelebung', dur: 10, helpers: 2, level: 'sanh', ongoing: true, bindsHelper: true },
-  { id: 'aed', cat: 'atem', name: 'AED anlegen und Analyse', dur: 60, level: 'sanh', material: { aed: 1 }, ongoing: true },
+  { id: 'guedel', cat: 'atem', name: 'Guedel-Tubus einlegen', dur: 30, level: 'san', material: { guedel: 1 }, sicht: 'Guedel-Tubus' },
+  { id: 'o2', cat: 'atem', name: 'Sauerstoffgabe über Maske', dur: 30, level: 'san', material: { o2maske: 1, o2flasche: 1 }, ongoing: true, sicht: 'Sauerstoffmaske' },
+  { id: 'beatmung', cat: 'atem', name: 'Beutel-Masken-Beatmung', dur: 20, level: 'san', material: { beutel: 1 }, ongoing: true, bindsHelper: true, sicht: 'wird beatmet' },
+  { id: 'hlw', cat: 'atem', name: 'Herz-Lungen-Wiederbelebung (drücken)', dur: 10, level: 'sanh', ongoing: true, bindsHelper: true, sicht: 'Herzdruckmassage läuft' },
+  { id: 'aed', cat: 'atem', name: 'AED anlegen und Analyse', dur: 60, level: 'sanh', material: { aed: 1 }, ongoing: true, sicht: 'AED' },
 
   // Blutung & Kreislauf
-  { id: 'kompression', cat: 'kreis', name: 'Blutung abdrücken (manuelle Kompression)', dur: 10, level: 'sanh', ongoing: true, bindsHelper: true, endedBy: ['druckverband', 'tourniquet'] },
-  { id: 'druckverband', cat: 'kreis', name: 'Druckverband', dur: 75, level: 'sanh', material: { druckverband: 1 } },
-  { id: 'tourniquet', cat: 'kreis', name: 'Tourniquet anlegen', dur: 45, level: 'sanh', material: { tourniquet: 1 } },
-  { id: 'schocklage', cat: 'kreis', name: 'Schocklagerung (Beine hoch)', dur: 30, level: 'sanh' },
-  { id: 'waerme', cat: 'kreis', name: 'Wärmeerhalt (Rettungsdecke)', dur: 30, level: 'sanh', material: { rettungsdecke: 1 } },
-  { id: 'beckenschlinge', cat: 'kreis', name: 'Beckenschlinge anlegen', dur: 90, helpers: 2, level: 'san', material: { beckenschlinge: 1 } },
+  { id: 'kompression', cat: 'kreis', name: 'Blutung abdrücken (manuelle Kompression)', dur: 10, level: 'sanh', ongoing: true, bindsHelper: true, endedBy: ['druckverband', 'tourniquet'], sicht: 'jemand drückt die Blutung ab' },
+  { id: 'druckverband', cat: 'kreis', name: 'Druckverband', dur: 75, level: 'sanh', material: { druckverband: 1 }, sicht: 'Druckverband' },
+  { id: 'tourniquet', cat: 'kreis', name: 'Tourniquet anlegen', dur: 45, level: 'sanh', material: { tourniquet: 1 }, sicht: 'Tourniquet' },
+  { id: 'schocklage', cat: 'kreis', name: 'Schocklagerung (Beine hoch)', dur: 30, level: 'sanh', sicht: 'Beine hochgelagert', lage: true },
+  { id: 'waerme', cat: 'kreis', name: 'Wärmeerhalt (Rettungsdecke)', dur: 30, level: 'sanh', material: { rettungsdecke: 1 }, sicht: 'Rettungsdecke' },
+  { id: 'beckenschlinge', cat: 'kreis', name: 'Beckenschlinge anlegen', dur: 90, helpers: 2, level: 'san', material: { beckenschlinge: 1 }, sicht: 'Beckenschlinge' },
 
   // Lagerung & Ruhigstellung
-  { id: 'okh', cat: 'lage', name: 'Oberkörperhochlagerung', dur: 30, level: 'sanh' },
-  { id: 'lagerung', cat: 'lage', name: 'Lagerung nach Zustand (Schonhaltung, Linksseitenlage …)', dur: 30, level: 'sanh' },
-  { id: 'stifneck', cat: 'lage', name: 'HWS-Immobilisation', dur: 60, level: 'san', material: { stifneck: 1 } },
-  { id: 'schiene', cat: 'lage', name: 'Extremität schienen', dur: 120, level: 'sanh', material: { schiene: 1 } },
-  { id: 'vakuum', cat: 'lage', name: 'Vakuummatratze', dur: 270, helpers: 2, level: 'san', material: { vakuummatratze: 1 } },
-  { id: 'kuehlen', cat: 'lage', name: 'Kühlen (Kältekompresse)', dur: 30, level: 'sanh', material: { kaeltepack: 1 } },
+  { id: 'okh', cat: 'lage', name: 'Oberkörperhochlagerung', dur: 30, level: 'sanh', sicht: 'Oberkörper hochgelagert', lage: true },
+  { id: 'lagerung', cat: 'lage', name: 'Lagerung nach Zustand (Schonhaltung, Linksseitenlage …)', dur: 30, level: 'sanh', sicht: 'nach Zustand gelagert', lage: true },
+  { id: 'stifneck', cat: 'lage', name: 'HWS-Immobilisation', dur: 60, level: 'san', material: { stifneck: 1 }, sicht: 'HWS-Kragen' },
+  { id: 'schiene', cat: 'lage', name: 'Extremität schienen', dur: 120, level: 'sanh', material: { schiene: 1 }, sicht: 'Schiene' },
+  { id: 'vakuum', cat: 'lage', name: 'Vakuummatratze', dur: 270, helpers: 2, level: 'san', material: { vakuummatratze: 1 }, sicht: 'Vakuummatratze' },
+  { id: 'kuehlen', cat: 'lage', name: 'Kühlen (Kältekompresse)', dur: 30, level: 'sanh', material: { kaeltepack: 1 }, sicht: 'Kältekompresse' },
 
   // Wunden, Betreuung, Sonstiges
-  { id: 'wundversorgung', cat: 'wund', name: 'Wunde steril abdecken / verbinden', dur: 60, level: 'sanh', material: { wundauflage: 1 } },
+  { id: 'wundversorgung', cat: 'wund', name: 'Wunde steril abdecken / verbinden', dur: 60, level: 'sanh', material: { wundauflage: 1 }, sicht: 'Wundverband' },
   { id: 'wasserkuehlung', cat: 'wund', name: 'Mit Wasser kühlen (nur kleinflächig, kurz)', dur: 60, level: 'sanh' },
-  { id: 'brandwunde', cat: 'wund', name: 'Brandwunde steril abdecken', dur: 60, level: 'sanh', material: { brandtuch: 1 } },
+  { id: 'brandwunde', cat: 'wund', name: 'Brandwunde steril abdecken', dur: 60, level: 'sanh', material: { brandtuch: 1 }, sicht: 'Brandwundenverband' },
   { id: 'betreuung', cat: 'wund', name: 'Psychische Betreuung (beruhigen, Atemanleitung)', dur: 60, level: 'sanh' },
   { id: 'hitzekuehlung', cat: 'wund', name: 'Hitzepatient kühlen (Schatten, Kleidung öffnen, feuchte Tücher)', dur: 60, level: 'sanh' },
   { id: 'trinken', cat: 'wund', name: 'Zu trinken geben', dur: 30, level: 'sanh', material: { wasser: 1 } },
@@ -140,8 +141,8 @@ export const MEASURES = [
   { id: 'eigenmed', cat: 'wund', name: 'Bei Eigenmedikation unterstützen (Spray, Autoinjektor)', dur: 45, level: 'sanh' },
 
   // Erweiterte Maßnahmen
-  { id: 'ivzugang', cat: 'erw', name: 'Venenzugang legen', dur: 150, level: 'rs', material: { viggo: 1 } },
-  { id: 'infusion', cat: 'erw', name: 'Infusion anschließen', dur: 60, level: 'rs', material: { infusion: 1 }, requires: ['ivzugang'] },
+  { id: 'ivzugang', cat: 'erw', name: 'Venenzugang legen', dur: 150, level: 'rs', material: { viggo: 1 }, sicht: 'Venenzugang' },
+  { id: 'infusion', cat: 'erw', name: 'Infusion anschließen', dur: 60, level: 'rs', material: { infusion: 1 }, requires: ['ivzugang'], sicht: 'Infusion' },
   { id: 'na_therapie', cat: 'erw', name: 'Notärztliche Therapie (Analgesie, Medikamente)', dur: 180, level: 'na' },
 ];
 

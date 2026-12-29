@@ -1,75 +1,125 @@
 // Einstieg: Ansichten, Taktgeber, Aktionen.
 import { S, onRender, render, toast } from './ui/state.js';
 import { esc, fmt, fmtLeft } from './ui/h.js';
-import { viewRun, sheetHtml } from './ui/views-run.js';
-import { viewHome, viewSoloSetup, viewTrainerSetup, viewJoin } from './ui/views-setup.js';
-import { viewTrainer, viewPrint, viewResult, joinUrl } from './ui/views-trainer.js';
+import { viewRun, runSheet, mstartHelp, rulesHelp, isLive } from './ui/views-run.js';
+import { viewHome, viewSolo, viewLeadSetup, viewJoin, soloForm, leadForm } from './ui/views-setup.js';
+import { viewLead, viewKarten, leadPatientSheet, joinUrl } from './ui/views-lead.js';
+import { viewBeamer, tickReplay } from './ui/views-beamer.js';
 import { viewDebrief } from './ui/views-debrief.js';
 import { viewLibrary, viewHelp, caseDetailHtml } from './ui/views-info.js';
+import { icon } from './ui/h.js';
 import { simulate, simTime, canStart, canIls, addEvent, runningOn, exerciseEnd } from './engine.js';
-import { createExercise, mixCases, decodeExercise, exerciseFromCode, decodeResult, mergeResult } from './exercise.js';
-import { MEASURE, ITEMS } from './data/measures.js';
-import { saveExercise, loadExercise, deleteExercise, save, load } from './store.js';
+import { createExercise, randomSetup, rid } from './exercise.js';
+import { MEASURE } from './data/measures.js';
+import { saveExercise, loadExercise, deleteExercise, save, load, remove } from './store.js';
 import { signal, unlockAudio, setMuted, isMuted, keepAwake } from './sound.js';
+import { L, act, connect, disconnect, control, createLive, joinLive, checkPin, peek, poll, sessions, forget } from './live.js';
 
 const app = document.getElementById('app');
 const toastsEl = document.getElementById('toasts');
-const LIVE = ['run', 'trainer'];
+const LIVE = ['run', 'lead', 'beamer'];
+
+const VIEWS = {
+  home: viewHome,
+  solo: viewSolo,
+  'lead-setup': viewLeadSetup,
+  join: viewJoin,
+  run: viewRun,
+  lead: viewLead,
+  beamer: viewBeamer,
+  karten: viewKarten,
+  debrief: viewDebrief,
+  library: viewLibrary,
+  help: viewHelp,
+};
 
 // ───────────── Rendern ─────────────
-
-function view() {
-  switch (S.view) {
-    case 'solo-setup': return viewSoloSetup();
-    case 'trainer-setup': return viewTrainerSetup();
-    case 'join': return viewJoin();
-    case 'run': return viewRun();
-    case 'trainer': return viewTrainer();
-    case 'print': return viewPrint();
-    case 'result': return viewResult();
-    case 'debrief': return viewDebrief();
-    case 'library': return viewLibrary();
-    case 'help': return viewHelp();
-    default: return viewHome();
-  }
-}
 
 function refreshSim() {
   if (S.ex) S.sim = simulate(S.ex, simTime(S.ex));
 }
 
+let pressing = false; // Finger liegt auf: Knopf nicht unter dem Finger austauschen
+let dirty = false;
+let shown = ''; // zuletzt gezeigte Ansicht samt Dialog
+
 function doRender() {
-  if (S.ex && [...LIVE, 'result', 'print'].includes(S.view)) refreshSim();
-  const keep = {};
-  for (const sel of ['.sheet', '.list', '.helpers', '.tabs', '.seg.scroll']) {
-    const el = app.querySelector(sel);
-    if (el) keep[sel] = [el.scrollTop, el.scrollLeft];
+  if (pressing) {
+    dirty = true;
+    return;
   }
-  app.innerHTML = view() + sheetHtml();
-  for (const [sel, [top, left]] of Object.entries(keep)) {
+  dirty = false;
+  if (S.ex && LIVE.includes(S.view)) refreshSim();
+  const key = `${S.view}|${S.tab}|${S.sel}|${S.sheet ? JSON.stringify([S.sheet.type, S.sheet.g, S.sheet.p]) : ''}`;
+  const same = key === shown;
+  const scroll = {};
+  for (const sel of ['.sheet', '.list', '.helpers', '.seg.scroll']) {
     const el = app.querySelector(sel);
-    if (el) (el.scrollTop = top), (el.scrollLeft = left);
+    if (el) scroll[sel] = [el.scrollTop, el.scrollLeft];
   }
+  const open = new Set([...app.querySelectorAll('details[open] > summary')].map((x) => x.textContent.slice(0, 40)));
+  const fields = same ? [...app.querySelectorAll('input:not([type=radio]):not([type=checkbox]), select, textarea')].map((x) => [x.id, x.name, x.value]) : [];
+  const focus = same && document.activeElement?.id;
+
+  app.innerHTML = (VIEWS[S.view] || viewHome)() + sheetHtml();
+
+  for (const [sel, [top, left]] of Object.entries(scroll)) {
+    const el = app.querySelector(sel);
+    if (el) (el.scrollTop = same ? top : 0), (el.scrollLeft = left);
+  }
+  for (const s of app.querySelectorAll('details > summary')) if (open.has(s.textContent.slice(0, 40))) s.parentElement.open = true;
+  for (const [id, name, value] of fields) {
+    const el = id ? document.getElementById(id) : name && app.querySelector(`[name="${name}"]:not([type=radio])`);
+    if (el && value !== '' && el.value !== value) el.value = value;
+  }
+  if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
+  shown = key;
   S.sig = S.sim && LIVE.includes(S.view) ? signature(S.sim) : null;
-  document.title = S.view === 'run' && S.ex ? `${S.ex.title} – DPS` : 'DPS Sanitätsdienst';
+  document.title = LIVE.includes(S.view) && S.ex ? `${S.ex.title} – DPS` : 'DPS Sanitätsdienst';
 }
 
-function renderToasts() {
+onRender(doRender, () => {
   toastsEl.innerHTML = S.toasts.map((t) => `<div class="toast ${t.kind}" role="status">${esc(t.text)}</div>`).join('');
-}
+});
 
-onRender(doRender, renderToasts);
+function sheetHtml() {
+  const s = S.sheet;
+  if (!s) return '';
+  let inner;
+  if (s.type === 'mstart') inner = mstartHelp();
+  else if (s.type === 'rules') inner = rulesHelp();
+  else if (s.type === 'case') inner = s.html;
+  else if (s.type === 'leadPat') inner = leadPatientSheet(s.p);
+  else if (s.type === 'scan') inner = `<h2>QR-Code scannen</h2><video id="scanvideo" playsinline muted></video><p class="muted small" id="scanmsg">Kamera wird gestartet …</p>`;
+  else if (s.type === 'beamer')
+    inner = `<h2>Beamer-Ansicht</h2><p class="muted">Code der Übung eingeben. Dieser Bildschirm zeigt dann den Beitritts-Code, die Übungsuhr und später die Nachbesprechung.</p><form class="row nowrap" data-form="beamer"><input id="beamcode" class="codein" type="text" name="code" maxlength="5" placeholder="CODE" autocapitalize="characters" autocomplete="off" aria-label="Code der Übung"><button class="btn primary big" type="submit">Öffnen</button></form>`;
+  else if (s.type === 'pin')
+    inner = `<h2>Leitungscode</h2><p class="muted">Die Fallbibliothek enthält alle Lösungen und ist der Übungsleitung vorbehalten.</p><form class="stack" data-form="pin"><input id="pinin" type="password" name="pin" autocomplete="current-password" aria-label="Leitungscode" required><button class="btn primary block" type="submit">Weiter</button></form>`;
+  else if (s.type === 'confirm') {
+    const [title, text, go] = {
+      end: ['Übung beenden?', 'Die Uhr wird angehalten und die Auswertung erstellt.', 'endSolo'],
+      endLive: ['Übung für alle beenden?', 'Danach sind keine Maßnahmen mehr möglich. Der Beamer zeigt den Zeitraffer.', 'endLive'],
+      del: ['Übung löschen?', 'Die gespeicherte Übung wird von diesem Gerät entfernt.', 'deleteEx'],
+      delLive: ['Übung vom Server löschen?', 'Protokoll und Namen werden sofort und endgültig gelöscht.', 'delLive'],
+    }[s.what];
+    inner = `<h2>${title}</h2><p>${text}</p><div class="row"><button class="btn primary" data-act="${go}" data-id="${esc(s.id || '')}" data-mode="${esc(s.mode || '')}">Ja</button><button class="btn" data-act="closeSheet">Abbrechen</button></div>`;
+  } else inner = runSheet(s);
+  return `<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true">
+    <button class="iconbtn sheet-x" data-act="closeSheet" aria-label="Schließen">${icon.close}</button>${inner}</div></div>`;
+}
 
 function signature(sim) {
   const T = sim.t;
   return JSON.stringify([
     sim.started,
     sim.ended,
-    S.ex?.clock.pausedAt != null,
-    sim.patients.map((p) => [p.status, p.stateId, p.phase, Object.keys(p.revealed).length, p.triage?.sk, runningOn(p, T).map((i) => i.id + (i.done <= T ? 'a' : 'r')).join()]),
+    S.ex.clock,
+    S.ex.mode === 'live' ? [S.ex.events.length, L.online] : 0,
+    sim.patients.map((p) => [p.status, p.stateId, p.phase, Object.keys(p.revealed).length, p.triage?.sk, runningOn(p, T).map((i) => i.id + (i.done <= T ? 'a' : T - i.start < 5 ? 'u' : 'r')).join()]),
     sim.helpers.map((h) => h.busy?.ref ?? 0),
     sim.units.map((u) => u.status),
-    sim.ils.length,
+    sim.ils.map((e) => e.t + 60 <= T),
+    sim.messages.map((m) => T - m.t < 90),
     sim.inventory,
   ]);
 }
@@ -92,177 +142,299 @@ const editing = () => {
 // ───────────── Taktgeber ─────────────
 
 function tick() {
+  if (dirty && !pressing) doRender();
   if (!S.ex || !LIVE.includes(S.view)) return;
   const prev = S.sim;
   const sim = simulate(S.ex, simTime(S.ex));
-  if (prev && prev.started !== undefined) announce(prev, sim);
+  if (prev) announce(prev, sim);
   S.sim = sim;
-  if (sim.ended && S.ex.endedAt == null && S.ex.mode !== 'trainer') {
-    S.ex.endedAt = sim.end;
-    persist();
+  if (sim.ended && S.ex.endedAt == null) {
+    if (!isLive()) {
+      S.ex.endedAt = sim.end;
+      persist();
+    } else if (L.role === 'trainer') endOnServer();
   }
   if (signature(sim) !== S.sig && !editing() && S.sheet?.type !== 'scan') doRender();
   else updateLive(sim.t);
+  if (S.view === 'beamer') {
+    const next = S.ex.events.findLast((e) => e.type === 'beam' && e.view === 'next');
+    if (next) openLive(next.to, 'beamer');
+    else tickReplay(app);
+  }
 }
 
-// Signale bei abgeschlossenen Maßnahmen, eintreffenden Fahrzeugen, neuen Patienten, Phasenwechsel.
+let ending = false;
+async function endOnServer() {
+  if (ending) return;
+  ending = true;
+  try {
+    await control('end');
+  } catch {
+    /* nächster Takt versucht es erneut */
+  }
+  setTimeout(() => (ending = false), 5000);
+}
+
+// Töne und Hinweise: fertige Maßnahmen, Fahrzeuge, neue Patienten, Durchsagen.
 function announce(prev, sim) {
-  const ex = S.ex;
-  const mine = (no) => ex.mode === 'solo' || (ex.hosted || []).includes(no);
+  const live = isLive();
+  const player = !live || L.role === 'player';
   if (!prev.started && sim.started) {
     signal('patient');
-    toast('Die Übung beginnt.', 'accent');
+    if (player) toast('Die Übung beginnt.', 'accent');
     return;
   }
-  const prevDone = new Set(prev.instances.filter((i) => !i.cancelled && i.done <= prev.t).map((i) => i.id));
-  const fresh = sim.instances.filter((i) => !i.cancelled && i.done <= sim.t && !prevDone.has(i.id) && i.start <= prev.t && mine(i.p));
-  if (fresh.length) {
-    signal('done');
-    if (ex.mode === 'solo') for (const i of fresh.slice(0, 2)) toast(`Patient ${i.p}: ${MEASURE[i.m].name} – fertig`);
+  if (player) {
+    const mine = (i) => !live || (i.ev.h || []).some((h) => h.split('~')[0] === L.pid);
+    const before = new Set(prev.instances.filter((i) => !i.cancelled && i.done <= prev.t).map((i) => i.id));
+    const fresh = sim.instances.filter((i) => !i.cancelled && i.done <= sim.t && i.done > prev.t - 3 && !before.has(i.id) && i.start <= prev.t && mine(i));
+    if (fresh.length) {
+      signal('done');
+      for (const i of fresh.slice(0, 2)) if (S.sel !== i.p || S.tab !== 'pat') toast(`Patient ${i.p}: ${MEASURE[i.m].name} – fertig`);
+    }
   }
   for (const u of sim.units) {
-    const was = prev.units.find((x) => x.id === u.id);
-    if (was?.status === 'anfahrt' && u.status === 'vorort') {
+    if (prev.units.find((x) => x.id === u.id)?.status === 'anfahrt' && u.status === 'vorort') {
       signal('arrive');
-      toast(`${u.name} ist eingetroffen.`, 'accent');
+      if (S.view !== 'beamer') toast(`${u.name} ist eingetroffen.`, 'accent');
     }
   }
   for (const p of sim.patients) {
     const was = prev.patients.find((x) => x.no === p.no);
-    if (!mine(p.no) || !was) continue;
-    if (was.status === 'wartet' && p.status !== 'wartet') {
-      signal('patient');
-      toast(ex.mode === 'solo' ? `Neuer Patient: Patient ${p.no}` : `Patient ${p.no} ist jetzt da.`, 'accent');
-    } else if (ex.signal && p.status === 'aktiv' && was.phase !== p.phase) {
-      signal('phase');
-    }
+    if (p.status === 'wartet' || (was && was.status !== 'wartet')) continue;
+    signal('patient');
+    if (L.role === 'trainer') toast(S.ex.karten ? `Jetzt Karte ${p.no} auslegen.` : `Patient ${p.no} ist da.`, 'accent');
+    else if (S.view !== 'beamer' && !(live && S.ex.karten)) toast(`Neuer Patient: Patient ${p.no}`, 'accent');
+  }
+  if (sim.messages.length > prev.messages.length && L.role !== 'trainer') {
+    signal('arrive');
+    if (S.view !== 'beamer') toast(sim.messages.at(-1).text, 'accent');
   }
   if (!prev.ended && sim.ended) {
     signal('arrive');
-    toast('Die Übung ist beendet.', 'accent');
+    if (S.view !== 'beamer') toast('Die Übung ist beendet.', 'accent');
   }
 }
 
 setInterval(tick, 250);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') {
-    if (S.view === 'run') keepAwake(true);
-    tick();
-  }
+  if (document.visibilityState !== 'visible') return;
+  if (LIVE.includes(S.view)) keepAwake(true);
+  if (L.code) poll();
+  tick();
 });
+// Training allein: Wird die Seite geschlossen, hält die Uhr an.
+window.addEventListener('pagehide', () => pauseSolo());
 
-// ───────────── Speichern ─────────────
+// ───────────── Navigation ─────────────
 
 function persist() {
-  if (!S.ex) return;
+  if (!S.ex || isLive()) return;
   saveExercise(S.ex);
   save('current', { id: S.ex.id, mode: S.ex.mode });
-}
-
-function openExercise(ex, viewName) {
-  S.ex = ex;
-  S.sim = simulate(ex, simTime(ex));
-  S.sel = ex.mode === 'device' ? ex.hosted?.[0] ?? null : null;
-  S.tab = 'pat';
-  S.sheet = null;
-  S.seenPatients = {};
-  persist();
-  go(viewName || (ex.mode === 'trainer' ? 'trainer' : 'run'));
 }
 
 function go(v) {
   S.view = v;
   S.sheet = null;
-  if (v === 'run') keepAwake(true);
-  else keepAwake(false);
+  keepAwake(LIVE.includes(v));
   render();
   window.scrollTo(0, 0);
 }
 
-// ───────────── Maßnahmen ─────────────
-
-function addAndSave(ev) {
-  const e = addEvent(S.ex, ev);
-  persist();
+function openSolo(ex) {
+  S.ex = ex;
   refreshSim();
-  render();
-  return e;
+  Object.assign(S, { sel: null, tab: 'pat', seen: {} });
+  persist();
+  go('run');
 }
 
-function startMeasure(p, m, extra = {}) {
-  refreshSim();
-  const chk = canStart(S.ex, S.sim, p, m, extra.u ? { unit: extra.u } : {});
-  if (!chk.ok) {
-    signal('error');
-    toast(chk.reason);
+function pauseSolo() {
+  if (!S.ex || isLive() || S.ex.endedAt != null || S.ex.clock.pausedAt != null) return;
+  S.ex.clock.pausedAt = Date.now();
+  persist();
+}
+function resumeSolo() {
+  const c = S.ex.clock;
+  if (c.pausedAt == null) return;
+  c.pausedMs += Date.now() - c.pausedAt;
+  c.pausedAt = null;
+  persist();
+}
+
+// Mit einer Live-Übung verbinden; Rolle und Zugang stammen aus der gemerkten Sitzung.
+async function openLive(code, role) {
+  const s = sessions().find((x) => x.code === code && x.role === role);
+  if (role !== 'beamer' && !s) return false;
+  try {
+    await connect({ code, role, token: s?.token, pid: s?.pid, name: s?.name });
+  } catch (e) {
+    if (e.status === 404 && s) forget(code, role);
+    toast(e.message);
     return false;
   }
-  addAndSave({ type: 'm', t: S.sim.t, p, m, h: chk.helpers, ...(S.trupp ? { by: S.trupp } : {}), ...extra });
-  const def = MEASURE[m];
-  if (S.ex.mode === 'device' && S.ex.material === 'karten' && def.material) {
-    toast(`Materialkarte ablegen: ${Object.keys(def.material).map((k) => ITEMS[k].name).join(', ')}`, 'accent');
-  }
+  Object.assign(S, { sel: null, tab: 'pat', seen: {}, found: load(`found.${code}`, []) });
+  refreshSim();
+  if (role === 'beamer') session('beam', code);
+  else save('current', { live: code, role });
+  go({ player: 'run', trainer: 'lead', beamer: 'beamer' }[role]);
   return true;
 }
 
-// ───────────── Aktionen ─────────────
+// Beamer-Fenster merkt sich seine Rolle nur für dieses Fenster.
+function session(k, v) {
+  try {
+    if (v === undefined) return sessionStorage.getItem(`dps.${k}`);
+    if (v === null) sessionStorage.removeItem(`dps.${k}`);
+    else sessionStorage.setItem(`dps.${k}`, v);
+  } catch {
+    /* ohne Speicher */
+  }
+  return null;
+}
+
+async function startJoin(raw) {
+  const code = String(raw || '').toUpperCase().replace(/[^A-Z]/g, '');
+  if (code.length !== 5) return toast('Der Code besteht aus fünf Buchstaben.');
+  if (sessions().some((s) => s.code === code && s.role === 'player') && (await openLive(code, 'player'))) return;
+  try {
+    const r = await peek(code);
+    if (r.clock.ended != null) return toast('Diese Übung ist schon beendet.');
+    S.join = { code, cfg: r.cfg };
+    S.form.join = null;
+    go('join');
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+function findPatient(no) {
+  refreshSim();
+  if (!S.sim?.started) return toast('Die Übung hat noch nicht begonnen.');
+  const sp = S.sim.patients.find((p) => p.no === no && p.status !== 'wartet');
+  if (!sp) {
+    signal('error');
+    return toast(`Patient ${no || ''} gibt es hier (noch) nicht.`);
+  }
+  if (!S.found.includes(no)) {
+    S.found.push(no);
+    save(`found.${L.code}`, S.found);
+  }
+  S.tab = 'pat';
+  S.sheet = null;
+  A.sel({ p: no });
+}
+
+// ───────────── Handeln ─────────────
+
+function addAndSave(ev) {
+  addEvent(S.ex, ev);
+  persist();
+  render();
+}
+
+function startMeasure(p, m, extra = {}) {
+  const { mates, ...fields } = extra;
+  const make = (ex, sim) => {
+    const chk = canStart(ex, sim, p, m, { unit: extra.u, me: isLive() ? L.pid : null, mates });
+    if (!chk.ok) return { error: chk.reason };
+    if (chk.needMates) return { error: 'mates' };
+    return { type: 'm', p, m, h: chk.helpers, ...fields };
+  };
+  let ev;
+  if (isLive()) ev = act(make);
+  else {
+    refreshSim();
+    ev = make(S.ex, S.sim);
+    if (!ev.error) addEvent(S.ex, { ...ev, t: S.sim.t });
+    persist();
+  }
+  if (ev.error === 'mates') return openSheet({ type: 'mates', p, m, extra: fields });
+  if (ev.error) {
+    signal('error');
+    return toast(ev.error);
+  }
+  S.sheet = null;
+  render();
+}
+
+function lead(ev, note) {
+  const r = act(() => ev);
+  if (r.error) return toast(r.error);
+  if (note) toast(note);
+  render();
+}
+
+async function busy(fn) {
+  if (S.busy) return;
+  S.busy = true;
+  render();
+  try {
+    await fn();
+  } catch (e) {
+    if (e.status === 403 && /Leitungscode/.test(e.message)) remove('pin');
+    toast(e.message || 'Das hat nicht geklappt.');
+  }
+  S.busy = false;
+  render();
+}
 
 const A = {
   go: (d) => go(d.view),
   home: () => {
-    S.join = null;
+    pauseSolo();
+    if (L.code) disconnect();
+    S.ex = S.sim = S.join = null;
+    remove('current');
+    session('beam', null);
     go('home');
   },
   tab: (d) => {
+    if (S.tab === d.tab && S.sel) S.sel = null;
     S.tab = d.tab;
     render();
+    window.scrollTo(0, 0);
   },
   sel: (d) => {
     S.sel = d.p ? +d.p : null;
-    if (S.sel) S.seenPatients[S.sel] = true;
+    S.tab = 'pat';
+    if (S.sel) S.seen[S.sel] = true;
     render();
     if (window.innerWidth < 920) window.scrollTo(0, 0);
   },
-  measure: (d) => {
-    const p = +d.p;
-    const def = MEASURE[d.m];
-    refreshSim();
-    const chk = canStart(S.ex, S.sim, p, d.m, def.special === 'transport' ? { unit: S.sim.units.find((u) => u.free)?.id } : {});
-    if (!chk.ok) {
-      signal('error');
-      toast(chk.reason);
-      return;
-    }
-    if (def.special === 'triage') return openSheet({ type: 'triage', p });
-    if (def.special === 'transport') return openSheet({ type: 'transport', p });
-    startMeasure(p, d.m);
-  },
-  triage: (d) => {
-    if (startMeasure(+d.p, 'triage', { sk: d.sk })) closeSheet();
-  },
-  transport: (d) => {
-    if (startMeasure(+d.p, 'transport', d.u ? { u: d.u } : {})) closeSheet();
-  },
+  act: (d) => openSheet({ type: 'act', g: d.g, p: +d.p }),
+  measure: (d) => startMeasure(+d.p, d.m),
+  mate: (d) => startMeasure(S.sheet.p, S.sheet.m, { ...S.sheet.extra, mates: [d.id] }),
+  triage: (d) => startMeasure(+d.p, 'triage', { sk: d.sk }),
+  transport: (d) => startMeasure(+d.p, 'transport', { u: d.u }),
   stop: (d) => {
-    refreshSim();
-    const i = S.sim.instances.find((x) => x.id === +d.ref);
-    if (!i) return;
-    const T = S.sim.t;
-    const active = i.def.ongoing && i.done <= T;
-    if (!active && T - i.start >= 5) {
-      toast('Laufende Maßnahmen werden nicht unterbrochen.');
-      return;
+    const ref = +d.ref;
+    const make = (ex, sim) => {
+      const i = sim.instances.find((x) => x.id === ref);
+      if (!i || i.cancelled || i.end <= sim.t) return { error: 'Schon beendet.' };
+      const active = i.def.ongoing && i.done <= sim.t;
+      if (!active && sim.t - i.start >= 6) return { error: 'Laufende Maßnahmen werden nicht unterbrochen.' };
+      return { type: 'stop', ref };
+    };
+    if (isLive()) {
+      const ev = act(make);
+      if (ev.error) toast(ev.error);
+      return render();
     }
-    addAndSave({ type: 'stop', t: T, ref: i.id });
+    refreshSim();
+    const ev = make(S.ex, S.sim);
+    if (ev.error) return toast(ev.error);
+    addAndSave({ ...ev, t: S.sim.t });
   },
   pause: () => {
-    const c = S.ex.clock;
-    if (c.pausedAt != null) {
-      c.pausedMs += Date.now() - c.pausedAt;
-      c.pausedAt = null;
-    } else c.pausedAt = Date.now();
-    persist();
+    if (S.ex.clock.pausedAt != null) resumeSolo();
+    else pauseSolo();
     render();
+  },
+  begin: () => {
+    resumeSolo();
+    closeSheet();
   },
   mute: () => {
     setMuted(!isMuted());
@@ -272,12 +444,11 @@ const A = {
   sheet: (d) => openSheet({ type: d.type }),
   closeSheet: () => closeSheet(),
   scrim: (d, el, ev) => {
-    if (ev.target === el) closeSheet();
+    if (ev.target === el && S.sheet?.type !== 'briefing') closeSheet();
   },
-  togglePhase: () => {
-    S.ex.showPhase = S.ex.showPhase === false;
-    persist();
-    closeSheet();
+  step: (d, el) => {
+    const i = el.parentElement.querySelector('input');
+    i.value = Math.max(+i.min, Math.min(+i.max, (+i.value || 0) + +d.d));
   },
   confirm: (d) => openSheet({ type: 'confirm', what: d.what, id: d.id, mode: d.mode }),
   endSolo: () => {
@@ -286,91 +457,97 @@ const A = {
     persist();
     A.openDebrief();
   },
-  endDevice: () => {
-    refreshSim();
-    S.ex.endedAt = Math.max(0, S.sim.t);
-    persist();
-    go('result');
-  },
-  endTrainer: () => {
-    refreshSim();
-    S.ex.endedAt = Math.max(0, S.sim.t);
-    persist();
-    closeSheet();
-  },
   openDebrief: () => {
-    S.debrief = { ex: S.ex, sim: simulate(S.ex, simTime(S.ex)) };
+    refreshSim();
+    S.debrief = { ex: S.ex, sim: S.sim };
     go('debrief');
   },
-  trainerDebrief: () => {
-    const ex = S.ex;
-    const lastEnd = Math.max(0, ...ex.events.filter((e) => e.type === 'm').map((e) => e.t + MEASURE[e.m].dur));
-    const T = Math.min(exerciseEnd(ex), Math.max(simTime({ ...ex, endedAt: null }), lastEnd));
-    const evalEx = { ...ex, endedAt: null };
-    S.debrief = { ex: evalEx, sim: simulate(evalEx, T), only: Object.keys(ex.imported || {}).map(Number) };
-    go('debrief');
-  },
-  showResult: () => go('result'),
   again: () => {
-    const old = S.debrief.ex;
-    const ex = structuredClone(old);
-    Object.assign(ex, { id: Math.random().toString(36).slice(2, 8), events: [], seq: 0, endedAt: null, created: Date.now(), clock: { start: Date.now(), pausedAt: null, pausedMs: 0 } });
-    openExercise(ex, 'run');
+    const ex = structuredClone(S.debrief.ex);
+    const now = Date.now();
+    Object.assign(ex, { id: rid(), events: [], seq: 0, endedAt: null, created: now, clock: { start: now, pausedAt: now, pausedMs: 0 } });
+    openSolo(ex);
+    openSheet({ type: 'briefing' });
   },
   exportJson: () => {
     const { ex } = S.debrief;
-    const blob = new Blob([JSON.stringify(ex, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `dps-${ex.title.replace(/[^\w-]+/g, '_')}-${new Date(ex.created).toISOString().slice(0, 10)}.json`;
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(ex, null, 2)], { type: 'application/json' }));
+    a.download = `dps-${ex.title.replace(/[^\wäöüÄÖÜß-]+/g, '_')}-${new Date(ex.created).toISOString().slice(0, 10)}.json`;
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   },
   print: () => window.print(),
-  copy: (d) => {
-    const el = document.getElementById(d.target);
-    const text = el?.textContent || '';
-    const fallback = () => {
-      const r = document.createRange();
-      r.selectNodeContents(el);
-      const s = getSelection();
-      s.removeAllRanges();
-      s.addRange(r);
-      toast('Text markiert – bitte kopieren.');
-    };
-    try {
-      navigator.clipboard.writeText(text).then(() => toast('Kopiert.'), fallback);
-    } catch {
-      fallback();
-    }
-  },
-  shareJoin: () => share(`Übung: ${S.ex.title}`, joinUrl(S.ex)),
-  shareResult: () => share('DPS-Ergebnis', document.getElementById('rescode')?.textContent || ''),
   resume: (d) => {
     const ex = loadExercise(d.id, d.mode);
     if (!ex) return toast('Übung nicht gefunden.');
-    openExercise(ex);
+    openSolo(ex);
   },
   deleteEx: (d) => {
     deleteExercise(d.id, d.mode);
     closeSheet();
   },
+  library: () => (load('pin') ? go('library') : openSheet({ type: 'pin' })),
   libCase: (d) => openSheet({ type: 'case', html: caseDetailHtml(d.id) }),
-  joinStart: () => {
-    const hosted = (S.form.joinSel || []).map(Number).sort((a, b) => a - b);
-    if (!hosted.length) return;
-    const existing = loadExercise(S.join.i, 'device');
-    const ex = existing && JSON.stringify(existing.hosted) === JSON.stringify(hosted) ? existing : exerciseFromCode(S.join, 'device', hosted);
-    unlockAudio();
-    S.join = null;
-    openExercise(ex, 'run');
+  scan: () => {
+    openSheet({ type: 'scan' });
+    startScan();
   },
-  scan: (d) => {
-    openSheet({ type: 'scan', purpose: d.for });
-    startScan(d.for);
+
+  // Live-Übung
+  reconnect: (d) => openLive(d.code, d.role),
+  forget: (d) => {
+    forget(d.code, d.role);
+    render();
   },
+  nextLive: (d) => {
+    disconnect();
+    startJoin(d.code);
+  },
+  ctl: async (d) => {
+    try {
+      await control(d.op);
+      render();
+    } catch (e) {
+      toast(e.message);
+    }
+  },
+  endLive: async () => {
+    closeSheet();
+    await A.ctl({ op: 'end' });
+    A.tab({ tab: 'beamer' });
+  },
+  delLive: async () => {
+    await A.ctl({ op: 'delete' });
+    A.home();
+    toast('Übung gelöscht.');
+  },
+  againLive: () =>
+    busy(async () => {
+      const { events, clock, endedAt, offset, ...cfg } = S.debrief.ex;
+      const code = await createLive({ ...cfg, created: Date.now() }, load('pin'));
+      act(() => ({ type: 'beam', view: 'next', to: code })); // Beamer und Handys zur neuen Übung führen
+      await new Promise((ok) => setTimeout(ok, 1200));
+      await openLive(code, 'trainer');
+    }),
+  leadPat: (d) => openSheet({ type: 'leadPat', p: +d.p }),
+  setState: (d) => {
+    lead({ type: 'set', p: +d.p, to: d.to }, `Patient ${d.p} geändert.`);
+    closeSheet();
+  },
+  sendUnit: (d) => lead({ type: 'unit', u: d.u }),
+  msgQuick: (d) => lead({ type: 'msg', text: d.text }, 'Durchsage gesendet.'),
+  beam: (d) => lead({ type: 'beam', view: d.v, ...(d.p ? { p: +d.p } : {}) }),
+  shareJoin: async () => {
+    try {
+      await navigator.share({ title: S.ex.title, text: `Übung ${L.code}`, url: joinUrl(L.code) });
+    } catch {
+      /* abgebrochen */
+    }
+  },
+  fullscreen: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {})),
 };
 
 function closeSheet() {
@@ -383,158 +560,167 @@ function openSheet(s) {
   render();
 }
 
-async function share(title, url) {
-  try {
-    await navigator.share({ title, url });
-  } catch {
-    /* abgebrochen */
-  }
-}
-
 // ───────────── Formulare ─────────────
 
+const clamp = (v, lo, hi, d) => Math.max(lo, Math.min(hi, Math.round(+v) || d));
+
 const F = {
+  code: (fd) => startJoin(fd.get('code')),
+  beamer: (fd) => openLive(String(fd.get('code')).toUpperCase().trim(), 'beamer'),
+  find: (fd, form) => {
+    form.reset();
+    document.activeElement?.blur();
+    findPatient(+fd.get('no'));
+  },
   startSolo: () => {
-    const f = S.form.solo;
+    const f = soloForm();
     const o = { mode: 'solo', level: f.level, phaseMin: +f.phase };
     if (f.scenario === 'zufall') {
-      const n = Math.max(2, Math.min(20, +f.count || 6));
-      const ids = mixCases(n, undefined, f.kontext);
-      Object.assign(o, randomSetup(ids, f.kontext, n));
-      o.helpers = f.helpers === 'auto' ? Math.max(2, Math.ceil(n / 4)) : +f.helpers;
+      const n = clamp(f.count, 2, 30, 6);
+      Object.assign(o, randomSetup(n, f.kontext), { helpers: f.helpers === 'auto' ? Math.max(2, Math.ceil(n / 4)) : +f.helpers });
     } else {
       o.scenarioId = f.scenario;
       if (f.helpers !== 'auto') o.helpers = +f.helpers;
     }
-    const ex = createExercise({ ...o, signal: false });
-    unlockAudio();
-    openExercise(ex, 'run');
+    const ex = createExercise(o);
+    ex.clock.pausedAt = ex.clock.start; // Die Uhr läuft erst nach der Lagebeschreibung
+    openSolo(ex);
+    openSheet({ type: 'briefing' });
   },
-  startTrainer: () => {
-    const f = S.form.trainer;
-    const startAt = Math.ceil((Date.now() + +f.startIn * 60000) / 60000) * 60000;
-    const o = {
-      mode: 'trainer',
-      level: f.level,
-      phaseMin: +f.phase,
-      parallel: +f.parallel,
-      material: f.material,
-      trupps: String(f.trupps || '').split(',').map((x) => x.trim()).filter(Boolean),
-      signal: f.signal === 'on',
-      startAt,
-    };
-    if (f.scenario === 'zufall') {
-      const n = Math.max(2, Math.min(30, +f.count || 10));
-      Object.assign(o, randomSetup(mixCases(n, undefined, f.kontext), f.kontext, n));
-    } else o.scenarioId = f.scenario;
-    openExercise(createExercise(o), 'trainer');
+  startLead: (fd) =>
+    busy(async () => {
+      const f = leadForm();
+      const o = {
+        mode: 'live',
+        startAt: null,
+        level: f.level,
+        phaseMin: +f.phase,
+        hands: +f.hands,
+        karten: f.karten === 'ja',
+        trupps: String(f.trupps || '').split(',').map((x) => x.trim().slice(0, 24)).filter(Boolean).slice(0, 12),
+      };
+      if (f.scenario === 'zufall') Object.assign(o, randomSetup(clamp(f.count, 2, 30, 10), f.kontext));
+      else o.scenarioId = f.scenario;
+      const pin = load('pin') || String(fd.get('pin') || '').trim();
+      const { events, clock, ...cfg } = createExercise(o);
+      const code = await createLive(cfg, pin);
+      save('pin', pin);
+      delete f.pin;
+      await openLive(code, 'trainer');
+    }),
+  join: () =>
+    busy(async () => {
+      const f = S.form.join;
+      await joinLive(S.join.code, { ...f, title: S.join.cfg.title });
+      save('name', f.name);
+      save('level', f.level);
+      unlockAudio();
+      await openLive(S.join.code, 'player');
+    }),
+  pin: (fd) =>
+    busy(async () => {
+      const pin = String(fd.get('pin')).trim();
+      await checkPin(pin);
+      save('pin', pin);
+      go('library');
+    }),
+  msg: (fd, form) => {
+    lead({ type: 'msg', text: String(fd.get('text')).trim() }, 'Durchsage gesendet.');
+    clearForm(form);
   },
-  joinCode: (fd) => handleJoin(String(fd.get('code') || '')),
-  importResult: (fd) => importResult(String(fd.get('code') || '')),
+  note: (fd, form) => {
+    lead({ type: 'note', text: String(fd.get('text')).trim() });
+    clearForm(form);
+  },
+  addPatient: (fd) => lead({ type: 'patient', caseId: String(fd.get('caseId')) }),
   ils: (fd) => {
-    refreshSim();
-    const chk = canIls(S.ex, S.sim);
-    if (!chk.ok) return toast(chk.reason);
-    const ev = { type: 'ils', t: S.sim.t, h: chk.helpers };
+    const ev = {};
     if (S.ex.ils === 'pool') {
-      const req = {};
-      for (const k of ['RTW', 'NEF', 'KTW']) if (+fd.get(k) > 0) req[k] = +fd.get(k);
-      if (!Object.keys(req).length) return toast('Bitte mindestens ein Fahrzeug anfordern.');
-      ev.req = req;
+      ev.req = {};
+      for (const k of ['RTW', 'NEF', 'KTW']) if (+fd.get(k) > 0) ev.req[k] = clamp(fd.get(k), 0, 9, 0);
+      if (!Object.keys(ev.req).length) return toast('Bitte mindestens ein Fahrzeug anfordern.');
     } else {
       ev.counts = {};
-      for (const k of ['I', 'II', 'III', 'ex']) ev.counts[k] = +fd.get(k) || 0;
+      for (const k of ['I', 'II', 'III', 'ex']) ev.counts[k] = clamp(fd.get(k), 0, 99, 0);
     }
+    const make = (ex, sim) => {
+      const chk = canIls(ex, sim, isLive() ? L.pid : null);
+      return chk.ok ? { type: 'ils', h: chk.helpers, ...ev } : { error: chk.reason };
+    };
     S.sheet = null;
-    addAndSave(ev);
-    toast('Funkspruch an die ILS läuft …');
+    if (isLive()) {
+      const r = act(make);
+      if (r.error) return toast(r.error);
+      return render();
+    }
+    refreshSim();
+    const r = make(S.ex, S.sim);
+    if (r.error) return toast(r.error);
+    addAndSave({ ...r, t: S.sim.t });
   },
 };
 
-function randomSetup(ids, kontext, n) {
-  const sandienst = kontext === 'sandienst';
-  const units = sandienst
-    ? [1, 2, 3, 4].map((i) => ({ id: `rtw${i}`, name: `RTW ${i}`, type: 'RTW', trigger: 'pool', delay: 0.5 + i * 0.05, transport: 1, helpers: [], kits: [] })).concat(
-        [1, 2].map((i) => ({ id: `nef${i}`, name: `NEF ${i}`, type: 'NEF', trigger: 'pool', delay: 0.6, transport: 0, helpers: [{ name: `Notärztin NEF ${i}`, level: 'na' }], kits: [] })),
-      )
-    : Array.from({ length: Math.ceil(n / 2) + 1 }, (_, i) => ({ id: `rtw${i + 1}`, name: `RTW ${i + 1}`, type: 'RTW', trigger: 'ils', delay: 0.4 + i * 0.15, transport: 1, helpers: [], kits: [] })).concat([
-        { id: 'nef1', name: 'NEF 1', type: 'NEF', trigger: 'ils', delay: 0.5, transport: 0, helpers: [{ name: 'Notärztin NEF 1', level: 'na' }], kits: [] },
-      ]);
-  return {
-    patients: ids.map((c, i) => ({ case: c, arrival: sandienst ? i * 0.35 : 0 })),
-    title: sandienst ? `Zufallslage Sanitätsdienst (${n})` : `Zufallslage MANV (${n})`,
-    art: kontext,
-    ils: sandienst ? 'pool' : 'manv',
-    units,
-    kits: ['sanrucksack', 'o2einheit', 'aed'],
-    lage: sandienst ? 'Sanitätsdienst bei einer Großveranstaltung. Patienten kommen nacheinander zur Unfallhilfsstelle.' : 'Unklare Lage mit mehreren Verletzten. Ihr seid als Erste vor Ort.',
-  };
+function clearForm(form) {
+  document.activeElement?.blur();
+  const id = form.querySelector('input')?.id;
+  const el = id && document.getElementById(id);
+  if (el) el.value = '';
 }
 
-function handleJoin(text) {
-  try {
-    const d = decodeExercise(text);
-    S.join = d;
-    const m = text.match(/[&#?]p=(\d+)/);
-    S.form.joinSel = m ? [+m[1]] : [];
-    if (m) {
-      const existing = loadExercise(d.i, 'device');
-      if (existing && existing.hosted?.includes(+m[1])) return openExercise(existing, 'run');
-    }
-    go('join');
-  } catch (e) {
-    toast(e.message || 'Code nicht lesbar.');
-  }
-}
-
-function importResult(text) {
-  try {
-    const r = decodeResult(text);
-    const ex = S.ex?.mode === 'trainer' && S.ex.id === r.i ? S.ex : loadExercise(r.i, 'trainer');
-    if (!ex) {
-      toast('Zu diesem Ergebnis gibt es auf diesem Gerät keine Übungsleitung.');
-      return;
-    }
-    const nos = mergeResult(ex, r);
-    if (S.ex !== ex) S.ex = ex;
-    persist();
-    if (S.view !== 'trainer') go('trainer');
-    else render();
-    toast(`Ergebnis für Patient ${nos.join(', ')} übernommen.`, 'accent');
-  } catch (e) {
-    toast(e.message || 'Code nicht lesbar.');
-  }
-}
-
-// ───────────── QR-Scanner (wo BarcodeDetector verfügbar ist) ─────────────
+// ───────────── QR-Scanner ─────────────
 
 let stream = null;
 let scanTimer = null;
-async function startScan(purpose) {
-  const msg = () => document.getElementById('scanmsg');
+async function startScan() {
+  const say = (t) => {
+    const el = document.getElementById('scanmsg');
+    if (el) el.textContent = t;
+  };
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
     const video = document.getElementById('scanvideo');
+    if (!video) return stopScan();
     video.srcObject = stream;
     await video.play();
-    const det = new window.BarcodeDetector({ formats: ['qr_code'] });
-    if (msg()) msg().textContent = 'QR-Code ins Bild halten.';
+    const detect = await detector();
+    say('Karte ins Bild halten.');
+    let working = false;
     scanTimer = setInterval(async () => {
-      try {
-        const codes = await det.detect(video);
-        if (codes.length) {
-          const text = codes[0].rawValue;
-          closeSheet();
-          if (purpose === 'result') importResult(text);
-          else handleJoin(text);
-        }
-      } catch {
-        /* nächster Versuch */
-      }
-    }, 300);
+      if (working || !video.videoWidth) return;
+      working = true;
+      const text = await detect(video).catch(() => null);
+      working = false;
+      if (!text || !scanTimer) return;
+      closeSheet();
+      openLink(text);
+    }, 250);
   } catch {
-    if (msg()) msg().textContent = 'Kamera nicht verfügbar. Bitte den Code einfügen oder die Kamera-App nutzen.';
+    say('Die Kamera ist nicht verfügbar. Bitte die Nummer der Karte eintippen.');
   }
+}
+
+// Eingebaute Erkennung, sonst jsQR (iPhone, ältere Browser)
+async function detector() {
+  if ('BarcodeDetector' in window) {
+    try {
+      const det = new window.BarcodeDetector({ formats: ['qr_code'] });
+      await det.detect(document.createElement('canvas')).catch(() => {});
+      return async (video) => (await det.detect(video))[0]?.rawValue;
+    } catch {
+      /* weiter mit jsQR */
+    }
+  }
+  const { default: jsQR } = await import('./vendor/jsqr.js');
+  const canvas = document.createElement('canvas');
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  return async (video) => {
+    const k = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.round(video.videoWidth * k);
+    canvas.height = Math.round(video.videoHeight * k);
+    g.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const img = g.getImageData(0, 0, canvas.width, canvas.height);
+    return jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' })?.data;
+  };
 }
 function stopScan() {
   clearInterval(scanTimer);
@@ -543,98 +729,109 @@ function stopScan() {
   stream = null;
 }
 
+// Inhalte von QR-Codes und Adressen: #k=CODE mitmachen, #b=CODE Beamer, #p=NR Patientenkarte
+function openLink(text) {
+  const m = String(text).match(/#([kbp])=([A-Za-z0-9]+)/);
+  if (!m) {
+    toast('Das ist keine Karte dieser App.');
+    return false;
+  }
+  if (m[1] === 'k') startJoin(m[2]);
+  else if (m[1] === 'b') openLive(m[2].toUpperCase(), 'beamer');
+  else if (L.role === 'player') findPatient(+m[2]);
+  else openCardFresh(+m[2]);
+  return true;
+}
+
+// Karte mit der Kamera-App gescannt: zuerst wieder mit der letzten Übung verbinden
+async function openCardFresh(no) {
+  const s = sessions().find((x) => x.role === 'player' && Date.now() - x.at < 12 * 3600e3);
+  if (s && (await openLive(s.code, 'player'))) return findPatient(no);
+  toast('Bitte zuerst mit dem Code der Übung mitmachen.');
+  go('home');
+}
+
 // ───────────── Ereignisse ─────────────
 
+app.addEventListener('pointerdown', () => (pressing = true));
+for (const e of ['pointerup', 'pointercancel']) window.addEventListener(e, () => setTimeout(() => (pressing = false), 60));
+
 app.addEventListener('click', (ev) => {
+  pressing = false;
   unlockAudio();
   const el = ev.target.closest('[data-act]');
   if (!el || !app.contains(el) || el.disabled) return;
-  const fn = A[el.dataset.act];
-  if (!fn) return;
-  if (el.tagName === 'A') ev.preventDefault();
-  fn(el.dataset, el, ev);
+  A[el.dataset.act]?.(el.dataset, el, ev);
 });
 
 app.addEventListener('submit', (ev) => {
   const form = ev.target.closest('[data-form]');
   if (!form) return;
   ev.preventDefault();
+  pressing = false;
   const fd = new FormData(form);
   if (form.dataset.key) {
     const f = (S.form[form.dataset.key] ||= {});
-    for (const [k, v] of fd.entries()) f[k] = v;
+    for (const [k, v] of fd.entries()) if (k !== 'pin') f[k] = v;
   }
-  F[form.dataset.form]?.(fd);
+  F[form.dataset.form]?.(fd, form);
 });
 
 app.addEventListener('change', (ev) => {
   const el = ev.target;
   const kind = el.dataset.change;
-  if (!kind) return;
   if (kind === 'form') {
     const key = el.closest('[data-key]')?.dataset.key;
     if (!key) return;
     (S.form[key] ||= {})[el.name] = el.value;
-    if (el.name === 'scenario' || el.name === 'kontext') render();
-  } else if (kind === 'mcat') {
-    S.mcat = el.value;
-    render();
-  } else if (kind === 'trupp') {
-    S.trupp = el.value;
-  } else if (kind === 'joinSel') {
-    const set = new Set(S.form.joinSel || []);
-    if (el.checked) set.add(+el.value);
-    else set.delete(+el.value);
-    S.form.joinSel = [...set];
-    render();
+    if (['scenario', 'kontext', 'karten'].includes(el.name)) render();
   } else if (kind === 'lib') {
     (S.form.lib ||= { sk: 'alle', kontext: 'alle' })[el.name] = el.value;
     render();
-  } else if (kind === 'printKit') {
-    S.printOpts.kit = el.value;
-    render();
-  } else if (kind === 'printCopies') {
-    S.printOpts.copies = Math.max(1, Math.min(10, +el.value || 1));
+  } else if (kind === 'cards') {
+    S.cards = clamp(el.value, 1, 60, 16);
+    el.blur();
     render();
   }
 });
 
 document.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape' && S.sheet) closeSheet();
+  if (ev.key === 'Escape' && S.sheet && S.sheet.type !== 'briefing') closeSheet();
 });
 
 // ───────────── Start ─────────────
 
-function boot() {
+async function boot() {
   setMuted(!!load('muted', false));
   const h = location.hash;
-  if (/[#&]j=/.test(h) || /[#&]r=/.test(h)) {
+  if (/#[kbp]=/.test(h)) {
     history.replaceState(null, '', location.pathname + location.search);
-    if (/[#&]r=/.test(h)) {
-      render();
-      importResult(h);
-      return;
-    }
-    handleJoin(h);
-    if (S.view !== 'home') return;
+    render();
+    if (openLink(h)) return;
   }
+  const beam = session('beam');
+  if (beam && (await openLive(beam, 'beamer'))) return;
   const cur = load('current');
-  if (cur && cur.mode !== 'trainer') {
+  if (cur?.live) {
+    render();
+    const s = sessions().find((x) => x.code === cur.live && x.role === cur.role);
+    if (s && Date.now() - s.at < 12 * 3600e3 && (await openLive(cur.live, cur.role))) return;
+  } else if (cur) {
     const ex = loadExercise(cur.id, cur.mode);
-    if (ex && ex.endedAt == null && simTime(ex) < exerciseEnd(ex)) return openExercise(ex, 'run');
+    if (ex && ex.v === 2 && ex.endedAt == null && simTime(ex) < exerciseEnd(ex)) return openSolo(ex);
   }
   render();
 }
 
 window.addEventListener('hashchange', () => {
   const h = location.hash;
-  if (/[#&]j=/.test(h)) handleJoin(h);
-  else if (/[#&]r=/.test(h)) importResult(h);
+  if (!/#[kbp]=/.test(h)) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  openLink(h);
 });
 
 boot();
 
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
-

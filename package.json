@@ -1,12 +1,12 @@
 {
   "name": "dps-sanitaetsdienst",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Dynamische Patientensimulation für Sanitätskräfte – Offline-Web-App",
+  "description": "Dynamische Patientensimulation für Sanitätskräfte – Web-App mit Übungsserver",
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "start": "python3 -m http.server 8080"
+    "start": "PHP_CLI_SERVER_WORKERS=8 php -S localhost:8080"
   },
   "license": "MIT"
 }

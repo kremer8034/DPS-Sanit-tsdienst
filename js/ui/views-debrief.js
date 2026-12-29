@@ -3,6 +3,8 @@ import { S } from './state.js';
 import { esc, fmt, skTag, icon } from './h.js';
 import { topbar } from './views-run.js';
 import { evaluate, OUTCOME_LABEL } from '../evaluate.js';
+import { timeline } from './timeline.js';
+import { notes } from './views-lead.js';
 import { SK, ITEMS } from '../data/measures.js';
 
 const VERDICT = { richtig: ['ok', 'richtig'], unter: ['bad', 'zu niedrig (Untertriage)'], ueber: ['warn', 'zu hoch (Übertriage)'] };
@@ -10,17 +12,16 @@ const KSTAT = { ok: ['ok', 'rechtzeitig'], spaet: ['warn', 'verspätet'], fehlt:
 
 export function viewDebrief() {
   const { ex, sim } = S.debrief;
-  const ev = evaluate(ex, sim, { only: S.debrief.only });
+  const ev = evaluate(ex, sim);
   const s = ev.summary;
   const tile = (big, label, cls = '') => `<div class="tile ${cls}"><span class="big">${big}</span><span class="muted small">${label}</span></div>`;
   const lm = s.lagemeldung;
   const lmText = lm
     ? `${fmt(lm.t)}${lm.counts ? ` · gemeldet ${['I', 'II', 'III', 'ex'].map((k) => `${lm.counts[k] ?? 0} ${SK[k].color}`).join(' / ')} · tatsächlich ${['I', 'II', 'III', 'ex'].map((k) => `${lm.truth[k] ?? 0} ${SK[k].color}`).join(' / ')}` : ''}`
     : 'keine';
-  const backView = ex.mode === 'trainer' ? 'trainer' : 'home';
-  return `${topbar({ title: 'Auswertung', sub: esc(ex.title), left: `<button class="iconbtn" data-act="go" data-view="${backView}" aria-label="Zurück">${icon.back}</button>`, right: window.DPS_PREVIEW ? '' : `<button class="btn sm" data-act="print">Drucken</button>` })}
+  const live = ex.mode === 'live';
+  return `${topbar({ title: 'Auswertung', sub: esc(ex.title), left: `<button class="iconbtn" ${live ? 'data-act="go" data-view="lead"' : 'data-act="home"'} aria-label="Zurück">${icon.back}</button>`, right: window.DPS_PREVIEW ? '' : `<button class="btn sm" data-act="print">Drucken</button>` })}
   <main class="wrap stack-lg">
-    ${S.debrief.only && S.debrief.only.length < ex.patients.length ? `<div class="notice">Ausgewertet: ${S.debrief.only.length} von ${ex.patients.length} Patienten (nur eingelesene Geräte).</div>` : ''}
     <section class="tiles">
       ${tile(s.patients, 'Patienten')}
       ${tile(s.tot, 'verstorben', s.tot ? 'bad' : 'ok')}
@@ -33,7 +34,7 @@ export function viewDebrief() {
     </section>
     <section class="panel stack">
       <div class="checks">
-        ${ev.solo ? `<div><span class="dot ${lm ? 'ok' : 'bad'}"></span><span><b>${ex.ils === 'pool' ? 'Erste Nachforderung' : 'Lagemeldung'}:</b> ${lmText}</span></div>` : ''}
+        <div><span class="dot ${lm ? 'ok' : 'bad'}"></span><span><b>${ex.ils === 'pool' ? 'Erste Nachforderung' : 'Lagemeldung'}:</b> ${lmText}</span></div>
         <div><span class="dot ${s.ungesichtet ? 'bad' : 'ok'}"></span><span><b>Ungesichtet geblieben:</b> ${s.ungesichtet}</span></div>
         <div><span class="dot ${s.schaedlich ? 'bad' : 'ok'}"></span><span><b>Problematische Maßnahmen:</b> ${s.schaedlich}</span></div>
         <div><span class="dot"></span><span><b>Abtransportiert:</b> ${s.transportiert} von ${s.patients}</span></div>
@@ -41,6 +42,8 @@ export function viewDebrief() {
       ${ev.helpers.length ? `<div class="stack"><span class="label">Auslastung der Helfer:innen</span><div class="inv">${ev.helpers.map((h) => `<div><span>${esc(h.name)}</span><b>${Math.round(h.share * 100)} %</b></div>`).join('')}</div></div>` : ''}
       ${Object.keys(ev.used).length ? `<div class="stack"><span class="label">Verbrauchtes Material</span><div class="inv">${Object.entries(ev.used).map(([k, n]) => `<div><span>${esc(ITEMS[k].name)}</span><b>${n}</b></div>`).join('')}</div></div>` : ''}
     </section>
+    <section class="panel stack"><h2>Verlauf</h2>${timeline(sim)}</section>
+    ${live && notes(ex) ? `<section class="panel stack"><h2>Notizen aus der Übung</h2>${notes(ex)}</section>` : ''}
     <section class="stack"><h2>Patienten</h2>${ev.patients.map(patientCard).join('')}</section>
     <section class="panel pearls">
       <h2>Debriefing nach PEARLS</h2>
@@ -50,8 +53,9 @@ export function viewDebrief() {
       <div><b>4 · Zusammenfassung</b><ul>${ev.pearls.zusammenfassung.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
     </section>
     <section class="row no-print">
-      ${ex.mode === 'solo' ? `<button class="btn primary" data-act="again">Gleiche Übung noch einmal</button>` : ''}
+      ${live ? `<button class="btn primary" data-act="go" data-view="lead">Beamer für die Nachbesprechung steuern</button>` : `<button class="btn primary" data-act="again">Gleiche Übung noch einmal</button>`}
       ${window.DPS_PREVIEW ? '' : `<button class="btn" data-act="exportJson">Daten exportieren (JSON)</button>`}
+      ${live ? `<button class="btn" data-act="againLive">Neue Übung mit demselben Szenario</button><button class="btn danger" data-act="confirm" data-what="delLive">Übung vom Server löschen</button>` : ''}
       <button class="btn ghost" data-act="home">Zur Startseite</button>
     </section>
   </main>`;
@@ -73,7 +77,7 @@ function patientCard(p) {
     checks.push(`<div><span class="dot ${cls}"></span><span>${esc(k.label)}: ${txt}${k.t != null ? ` (${fmt(k.t)}, Ziel ${fmt(k.deadline)})` : ` (Ziel ${fmt(k.deadline)})`}</span></div>`);
   }
   for (const h of p.schaedlich) checks.push(`<div><span class="dot bad"></span><span>Bei ${fmt(h.t)}: ${esc(h.hint)}</span></div>`);
-  if (p.transport?.unpassend) checks.push(`<div><span class="dot warn"></span><span>Rot gesichteter Patient mit KTW transportiert.</span></div>`);
+  if (p.transport?.unpassend) checks.push(`<div><span class="dot warn"></span><span>Kritischer Patient (rot) mit einem KTW transportiert.</span></div>`);
   const verlauf = p.phases.length
     ? `<div class="row">${skTag(p.startSk)}${p.phases.map((x) => `<span class="muted">→</span>${x.dead ? '<span class="tag sk sk-ex">tot</span>' : skTag(x.to)}`).join('')}</div>`
     : '';
@@ -81,7 +85,7 @@ function patientCard(p) {
     ? `<div class="stack"><span class="label">Was am Phasenende fehlte</span><ul class="prose small">${p.verpasst.map((v) => `<li>Ende Phase ${v.phase}: ${esc(v.text)}${v.bad ? ' (zusätzlich ungünstige Maßnahme)' : ''}</li>`).join('')}</ul></div>`
     : '';
   const tl = p.timeline.length
-    ? `<div class="stack"><span class="label">Maßnahmen (Zeit ab Auffinden)</span><div class="log">${p.timeline.map((x) => `<div class="li ${x.cancelled ? 'x' : ''}"><span class="t">${fmt(x.t)}</span><span>${esc(x.name)}${x.sk ? ` → ${SK[x.sk].color}` : ''}${x.by ? ` · ${esc(x.by)}` : ''}</span></div>`).join('')}</div></div>`
+    ? `<div class="stack"><span class="label">Maßnahmen (Zeit ab Auffinden)</span><div class="log">${p.timeline.map((x) => `<div class="li ${x.cancelled ? 'x' : ''}"><span class="t">${fmt(x.t)}</span><span>${esc(x.name)}${x.sk ? ` → ${SK[x.sk].color}` : ''}${x.who ? ` · ${esc(x.who)}` : ''}</span></div>`).join('')}</div></div>`
     : '<p class="muted small">Keine Maßnahmen.</p>';
   return `<details class="pe">${head}<div class="in">
     <p class="small"><b>Lernziel:</b> ${esc(p.lernziel)}</p>

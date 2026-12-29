@@ -42,7 +42,7 @@ export function loadExercise(id, mode) {
 }
 
 export function listExercises() {
-  return load('list', []);
+  return load('list', []).filter((x) => x.mode === 'solo');
 }
 
 export function deleteExercise(id, mode) {

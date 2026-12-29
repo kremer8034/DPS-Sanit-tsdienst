@@ -1,81 +1,72 @@
 # DPS Sanitätsdienst
 
-Eine Web-App für die **Dynamische Patientensimulation** im Sanitätsdienst. Sie läuft im Browser auf Smartphone und Tablet, auch offline, und braucht keinen Server.
+Eine Web-App für die **Dynamische Patientensimulation** im Sanitätsdienst: <https://dps.alexkremer.click>
 
-Das Prinzip stammt von den DPS-Papierkarten. Jeder Patient durchläuft fünf Phasen. Am Ende jeder Phase prüft die App, ob die nötigen Maßnahmen erfolgt sind. Danach wird der Patient besser, bleibt gleich oder wird schlechter. Jede Maßnahme bindet eine Helfer:in für eine feste Zeit. Material ist begrenzt, und Messwerte erscheinen erst, wenn sie gemessen wurden.
+Jeder Patient durchläuft fünf Phasen. Am Ende jeder Phase zählt, welche Maßnahmen erfolgt sind: Der Patient wird besser, bleibt gleich oder wird schlechter. Jede Maßnahme bindet eine Person für eine feste Zeit, Material ist begrenzt, Messwerte erscheinen erst nach der Messung.
 
-Was die App gegenüber den Papierkarten verbessert:
+## Zwei Arten zu üben
 
-| Problem der Papier-DPS | Lösung in der App |
-|---|---|
-| Aufkleber präparieren ist aufwendig | Fälle und Material sind digital, eine neue Runde startet sofort |
-| Für den Phasenwechsel muss die Übung pausieren | Phasen wechseln automatisch, auf allen Geräten zur selben Uhrzeit |
-| Alle sehen alles auf der Karte | Diagnose und Soll-Sichtung sieht nur die Übungsleitung, Werte erst nach der Messung |
-| Auswertung braucht Beobachter:innen | Jede Maßnahme wird mit Uhrzeit protokolliert, die Auswertung entsteht automatisch |
+**Gruppenübung (live).** Alle machen mit dem eigenen Handy mit.
 
-## Drei Arten zu üben
+1. Die Übungsleitung wählt ein Szenario und legt die Übung an (dafür braucht sie den Leitungscode).
+2. Der Beamer zeigt einen QR-Code. Die Teilnehmenden scannen ihn und tragen Vorname, Trupp und Qualifikation ein.
+3. Nummerierte Patientenkarten liegen im Raum. Wer zu einer Karte geht, scannt sie oder tippt die Nummer ein. Alternativ zeigt das Handy alle Patienten als Liste.
+4. Die Leitung sieht live, wem es bald schlechter geht und was fehlt. Sie kann unterbrechen, Durchsagen machen, Fahrzeuge schicken, Patienten nachlegen und Zustände ändern.
+5. Nach dem Ende steuert sie am Beamer die Nachbesprechung: Zeitraffer, Ergebnis, einzelne Patienten, Gesprächsimpulse nach PEARLS.
 
-1. **Training auf einem Gerät.** Ein Smartphone hält die ganze Lage mit Helfer:innen, Patienten, Material, Fahrzeugen und der Leitstelle (ILS). Gedacht zum Selbstlernen, zur Vorbereitung auf den Sanitätsdienst oder für eine Kleingruppe am Tablet. Eintreffende Einheiten bringen Personal, Material und Transportkapazität mit, aber erst nach einer Lagemeldung bzw. Nachforderung.
-2. **Gruppenübung mit Patientengeräten.** Die Übungsleitung erstellt eine Übung. Jeder Patient ist ein eigenes Gerät, etwa ein altes Smartphone oder ein Tablet, und liegt am Ablageplatz. Das Gerät scannt mit der Kamera-App den QR-Code seines Patienten. Der Link enthält die ganze Übung, deshalb brauchen die Geräte danach kein Netz. Die Teilnehmenden arbeiten mit echtem Funk, echten Rollen und Materialkarten auf Papier.
-3. **Auswertung.** Nach dem Ende zeigt jedes Patientengerät einen Ergebnis-QR-Code. Die Übungsleitung liest alle Codes ein. Die Auswertung zeigt die Sichtungsgenauigkeit (richtig, Unter-, Übertriage), zeitkritische Maßnahmen und was am Ende jeder Phase gefehlt hat. Dazu kommen Gesprächsimpulse für ein Debriefing nach PEARLS.
+**Allein trainieren.** Eine ganze Lage auf einem Gerät, auch ohne Internet. Die Uhr hält an, wenn man die App verlässt.
 
-**Gerätewahl:** Das Smartphone reicht für alle drei Arten. Ein Tablet ist bequemer, wenn eine Kleingruppe gemeinsam auf eine Lage schaut oder ein Gerät mehrere Patienten einer Ablage zeigt. Ab etwa 920 px Breite stehen Patientenliste und Patientenkarte nebeneinander.
+### Was der Beamer zeigt
+
+Während der Übung nur, was über Funk bekannt ist: Uhr, Durchsagen, Lagemeldungen, Fahrzeuge. Der Zustand der Patienten bleibt bewusst verborgen, denn den Überblick sollen sich die Teilnehmenden selbst erarbeiten. In der Nachbesprechung erscheinen keine Namen.
 
 ## Inhalt
 
-- **28 Fälle:** 8 rot, 9 gelb, 10 grün, 1 tot. Dazu gehören Trauma, internistische Notfälle, ein Kind, eine Schwangere sowie Fälle aus dem Sanitätsdienst wie Hitze, Unterzuckerung, Krampfanfall und Reanimation mit AED. Bei manchen Fällen wird der Patient trotz guter Erstversorgung später schlechter, z. B. bei einer Epiduralblutung oder einem grünen alkoholisierten Patienten, der unbemerkt eintrübt.
-- **6 Szenarien:** vom Einstieg mit 3 Patienten bis zum Busunfall mit 16 Patienten. Im Sanitätsdienst-Szenario kommen die Patienten nacheinander. Zusätzlich gibt es Zufallslagen mit der Verteilung 15/20/60/5 % aus der Sichtungs-Konsensus-Konferenz.
-- **49 Maßnahmen** mit Dauer, Qualifikationsstufe (Sanitätshelfer:in, Sanitäter:in, RS/NotSan nach Freigabe) und Materialverbrauch. Laufende Maßnahmen wie Sauerstoff, Abdrücken oder HLW zählen nur, solange sie laufen, und binden so lange Helfer und Gerät.
-- **Lernhilfen:** mSTaRT-Algorithmus, Spielregeln, Ablauf einer Übung, Zeitwerte.
-- **Druckvorlagen:** Schiedsrichterbogen, QR-Karten je Patient, Spielregeln und Materialkarten.
+28 Fälle (8 rot, 9 gelb, 10 grün, 1 tot), 6 Szenarien, Zufallslagen, 49 Maßnahmen, mSTaRT-Lernhilfe, Patientenkarten und Ablageplan zum Ausdrucken.
 
-## Fachlicher Hinweis
+**Fachlicher Hinweis:** Alle Fälle sind Eigenentwicklungen für die Ausbildung und keine Kopien der geschützten Originalkarten. Sie sind vor dem Einsatz von Ausbildungsleitung oder Arzt zu prüfen. Belegt ist im Originalsystem nur „Blutdruck = 1 Minute“, alle anderen Zeiten sind Richtwerte.
 
-Alle Fälle sind Eigenentwicklungen für die Ausbildung. Sie sind keine Kopien der geschützten Originalkarten. Vor dem Einsatz müssen sie von Praxisanleitung, Ausbildungsleitung oder ärztlich geprüft und an örtliche Vorgaben angepasst werden. Im Originalsystem belegt ist nur der Zeitwert „Blutdruck messen = 1 Minute“. Alle anderen Zeiten sind Richtwerte. Die App trainiert Entscheidungen unter Zeitdruck. Handgriffe wie Verbände, Lagerung und Immobilisation trainiert sie nicht.
+## Technik
 
-Ein automatischer Test prüft jeden Zustand jedes Falls: Die hinterlegte Sichtungskategorie muss zu dem Ergebnis passen, das mSTaRT aus den Befunden ergibt. So bewertet die Auswertung die Sichtung nach denselben Kriterien, die die Teilnehmenden anwenden.
+Statische Dateien ohne Build-Schritt plus eine PHP-Datei als Übungsserver (PHP 8.1+ mit SQLite).
 
-## Betrieb
-
-Die App besteht nur aus statischen Dateien (HTML, CSS, JavaScript-Module). Es gibt keinen Build-Schritt und keine Abhängigkeiten zur Laufzeit. Die QR-Bibliothek liegt in `js/vendor/`.
-
-**GitHub Pages:** Das Repository enthält einen Workflow, der bei jedem Push auf `main` die Tests ausführt und die App veröffentlicht. Dazu einmalig unter *Settings → Pages → Source* den Eintrag **GitHub Actions** wählen. Die App ist danach unter `https://<benutzer>.github.io/<repository>/` erreichbar. Auf dem Smartphone lässt sie sich über „Zum Startbildschirm hinzufügen“ wie eine App installieren und funktioniert dann auch ohne Netz.
-
-**Eigener Webspace (z. B. Hostinger):** `index.html`, `manifest.webmanifest`, `sw.js`, `.htaccess` sowie die Ordner `js/`, `css/` und `icons/` in das Verzeichnis der Domain legen. So läuft die App unter <https://dps.alexkremer.click>. Bei jeder Aktualisierung `VERSION` in `sw.js` erhöhen.
-
-**Lokal testen:**
-
-```bash
-npm start      # startet einen einfachen Webserver auf http://localhost:8080
-npm test       # Engine-, Fall- und Dateitests (Node 20+)
-```
-
-Für den Offline-Betrieb und die Kamera braucht die App HTTPS oder `localhost`.
-
-## Aufbau
+Der Server führt nur Protokoll: Er nummeriert Ereignisse und stempelt sie mit der Übungszeit. Den Zustand berechnet jedes Gerät selbst mit derselben Engine, alle kommen auf dasselbe Ergebnis. Damit nicht zwei Personen gleichzeitig das letzte Tourniquet nehmen, schickt jedes Gerät den Stand mit, den es kennt. Ist er veraltet, prüft das Gerät die Handlung gegen den neuen Stand und versucht es erneut. Kurze Funklöcher überbrückt die App.
 
 ```text
-index.html, css/app.css      Oberfläche
-js/engine.js                 Simulation: Zustand = f(Übung, Ereignisprotokoll, Zeit), deterministisch
-js/evaluate.js               Auswertung und PEARLS-Impulse
-js/exercise.js               Übung anlegen, Übungscode und Ergebniscode (Base64url-JSON)
-js/data/cases.js             Fallbibliothek (Format: docs/FALLFORMAT.md)
-js/data/measures.js          Maßnahmen, Material, Ausstattungssätze, Befunde
-js/data/scenarios.js         Szenarien mit Einheiten und Eintreffzeiten
-js/ui/                       Ansichten
-sw.js                        Offline-Zwischenspeicher
-tests/                       node --test
+api/index.php          Übungsserver (Ereignisprotokoll, Zugänge)
+js/engine.js           Simulation: Zustand = f(Übung, Protokoll, Zeit)
+js/live.js             Verbindung zum Server
+js/evaluate.js         Auswertung und PEARLS-Impulse
+js/data/               Fälle, Maßnahmen, Szenarien
+js/ui/                 Ansichten (run = Teilnehmende und Training, lead = Leitung, beamer)
+sw.js                  Offline-Zwischenspeicher
+tests/                 npm test
 ```
 
-Die Engine speichert keinen Zustand, sondern nur das Protokoll der Maßnahmen. Daraus berechnet sie zu jedem Zeitpunkt exakt denselben Zustand. Deshalb übersteht eine Übung ein Neuladen, und die Übungsleitung kann aus den Protokollen der Geräte die ganze Lage nachrechnen.
+### Installieren und aktualisieren
 
-## Eigene Fälle
+`index.html`, `manifest.webmanifest`, `sw.js`, `.htaccess`, `api/`, `css/`, `icons/` und `js/` in das Verzeichnis der Domain legen. Bei jeder Aktualisierung `VERSION` in `sw.js` erhöhen.
 
-Fälle sind kleine Zustandsgraphen in `js/data/cases.js`. Das Format ist in [docs/FALLFORMAT.md](docs/FALLFORMAT.md) beschrieben. Nach jeder Änderung `npm test` ausführen. Der Test findet unbekannte Maßnahmen, unerreichbare Zustände und Sichtungskategorien, die nicht zu den Befunden passen.
+Die Datenbank liegt in `dps-data/` im Heimatverzeichnis, also außerhalb des Webverzeichnisses, und bleibt bei Aktualisierungen erhalten. **Leitungscode setzen oder zurücksetzen:** Datei `dps-data/leitungscode.txt` mit dem Code anlegen. Der Server übernimmt ihn beim nächsten Zugriff, speichert nur einen Hash und löscht die Datei.
 
-## Quellen und Vorbilder
+### Datenschutz
 
-- Hintergrundbericht „Dynamische Patientensimulation (DPS) im Sanitätsdienst – Praxisleitfaden“ (DPS nach Pohlheim/Sensen, BBK/AKNZ; HPI-Projekt digitale dPS; DRK-Handlungsempfehlungen; PEARLS nach Eppich & Cheng 2015)
-- [hakimarun/dps-app](https://github.com/hakimarun/dps-app) (Ideenquelle für das Zustandsmodell; Inhalte wurden nicht übernommen)
+Gespeichert werden Vor- oder Rufname, Trupp, Qualifikation und das Übungsprotokoll. Übungen werden rund 30 Tage nach dem Anlegen gelöscht (beim nächsten Betrieb der App); die Leitung kann sie sofort löschen. Es gibt keine Cookies und keine Dienste Dritter.
 
-Lizenz: MIT (siehe `LICENSE`). Die QR-Bibliothek `qrcode-generator` von Kazuhiko Arase steht ebenfalls unter MIT.
+Der Leitungscode schützt das Anlegen von Übungen und die Fallbibliothek vor neugierigen Blicken. Die Falldaten selbst stecken in der App, damit sie ohne Internet läuft. Wer technisch versiert ist, kann sie dort finden.
+
+### Entwickeln
+
+```bash
+npm start   # http://localhost:8080 (braucht PHP); Leitungscode vorher ablegen, Ordner per DPS_DATA wählbar
+npm test    # Engine, Fälle, Übungsserver
+```
+
+Eigene Fälle: [docs/FALLFORMAT.md](docs/FALLFORMAT.md).
+
+## Quellen
+
+- Praxisleitfaden „Dynamische Patientensimulation (DPS) im Sanitätsdienst“ (DPS nach Pohlheim/Sensen, BBK/AKNZ; digitale dPS des HPI; DRK-Handlungsempfehlungen; PEARLS nach Eppich & Cheng 2015)
+- [hakimarun/dps-app](https://github.com/hakimarun/dps-app) als Ideenquelle für das Zustandsmodell; Inhalte wurden nicht übernommen
+
+Lizenz: MIT. Enthalten: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) und [jsQR](https://github.com/cozmo/jsQR) (Apache 2.0).

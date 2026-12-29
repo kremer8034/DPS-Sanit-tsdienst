@@ -2,7 +2,7 @@
 // vollständig aus Konfiguration + Ereignisprotokoll + Zeitpunkt. Dadurch lässt
 // sich jede Übung jederzeit (auch nach dem Neuladen) exakt rekonstruieren und
 // nachträglich auswerten.
-import { MEASURE, ITEMS, KITS, DEFAULT_FINDINGS, DEAD_FINDINGS, SK_RANK, levelRank } from './data/measures.js';
+import { MEASURE, ITEMS, KITS, DEFAULT_FINDINGS, DEAD_FINDINGS, levelRank } from './data/measures.js';
 import { CASE } from './data/cases.js';
 
 export const PHASES = 5;
@@ -10,13 +10,21 @@ export const ILS_DUR = 60; // Lagemeldung / Nachforderung bindet eine Helferin 6
 
 // ───────────── Zeit ─────────────
 
+// Patienten der Übung einschließlich der von der Leitung nachgelegten.
+export function allPatients(ex) {
+  const extra = ex.events.filter((e) => e.type === 'patient' && CASE[e.caseId]);
+  return ex.patients.concat(extra.map((e, i) => ({ no: ex.patients.length + i + 1, caseId: e.caseId, arrival: e.t })));
+}
+
 export function exerciseEnd(ex) {
-  return Math.max(...ex.patients.map((p) => p.arrival)) + PHASES * ex.phaseSec;
+  return Math.max(...allPatients(ex).map((p) => p.arrival)) + PHASES * ex.phaseSec;
 }
 
 // Übungszeit in Sekunden (negativ = Übung hat noch nicht begonnen).
-export function simTime(ex, nowMs = Date.now()) {
+// Live-Übungen rechnen mit der Serverzeit (offset = Server − Gerät).
+export function simTime(ex, nowMs = Date.now() + (ex.offset || 0)) {
   const c = ex.clock;
+  if (c.start == null) return -1;
   const ref = c.pausedAt ?? nowMs;
   const t = (ref - c.start - (c.pausedMs || 0)) / 1000;
   return ex.endedAt != null ? Math.min(t, ex.endedAt) : t;
@@ -53,6 +61,30 @@ export function mstartResult(f) {
   return 'II';
 }
 
+// Schweregrad eines Zustands: Die Sichtungskategorie allein reicht nicht, denn auch
+// innerhalb von „rot“ kann es einem Patienten deutlich schlechter gehen.
+export function severity(c, stateId) {
+  const st = c.zustaende[stateId];
+  if (st.dead) return 100;
+  const f = { ...DEFAULT_FINDINGS, ...c.befund, ...(st.befund || {}) };
+  const sys = parseInt(f.rr, 10);
+  return (
+    { III: 0, II: 10, I: 20, IV: 30, ex: 100 }[st.sk] +
+    (15 - f.gcs) +
+    (f.spo2 == null ? 20 : Math.max(0, 95 - f.spo2) * 0.7) +
+    (f.radialis ? 0 : 3) +
+    (Number.isNaN(sys) ? 10 : Math.max(0, 110 - sys) * 0.15) +
+    Math.max(0, f.puls - 100, 55 - f.puls) * 0.1 +
+    Math.max(0, f.af - 20) * 0.25 +
+    Math.max(0, 36.5 - f.temp, f.temp - 38) * 1.5
+  );
+}
+// 1 = schlechter, −1 = besser, 0 = im Wesentlichen gleich
+export function trend(c, from, to) {
+  const d = severity(c, to) - severity(c, from);
+  return d >= 2 ? 1 : d <= -2 ? -1 : 0;
+}
+
 // ───────────── Instanzen ─────────────
 
 function buildInstances(ex, T) {
@@ -73,7 +105,7 @@ function buildInstances(ex, T) {
 
 // ───────────── Patient ─────────────
 
-function simPatient(ex, pat, list, T) {
+function simPatient(ex, pat, list, sets, T) {
   const c = CASE[pat.caseId];
   const arrival = pat.arrival;
 
@@ -94,12 +126,31 @@ function simPatient(ex, pat, list, T) {
 
   let stateId = c.start;
   const transitions = [];
+  // Laufende Maßnahmen, die der neue Zustand beendet (Kreislauf wieder da → HLW endet)
+  const enter = (next, b) => {
+    stateId = next;
+    const ns = c.zustaende[next];
+    for (const i of list) {
+      if (!i.def.ongoing || i.cancelled || i.done > b || i.end <= b) continue;
+      if (ns.endOngoing?.includes(i.m)) i.end = b;
+    }
+  };
+  // Eingriffe der Übungsleitung: Patient wird von Hand in einen Zustand gesetzt
+  const pending = sets.filter((e) => c.zustaende[e.to]).sort((a, b) => a.t - b.t);
+  const applySets = (until) => {
+    while (pending.length && pending[0].t <= until && (leftT == null || pending[0].t < leftT)) {
+      const e = pending.shift();
+      transitions.push({ t: e.t, phase: Math.min(PHASES, Math.floor((e.t - arrival) / ex.phaseSec) + 1), from: stateId, to: e.to, rule: -1, manual: true, missing: [] });
+      enter(e.to, e.t);
+    }
+  };
   for (let k = 1; k <= PHASES; k++) {
     const b = arrival + k * ex.phaseSec;
     if (b > T) break;
+    applySets(b);
     if (leftT != null && leftT <= b) break;
     const st = c.zustaende[stateId];
-    if (st.dead) break;
+    if (st.dead) continue;
     const rules = st.rules || [];
     let next = st.else ?? stateId;
     let ruleIdx = -1;
@@ -113,14 +164,21 @@ function simPatient(ex, pat, list, T) {
     const good = rules.find((r) => !r.bad);
     const missing = (ruleIdx === -1 || rules[ruleIdx].bad) && good ? missingOf(good.when, b) : [];
     transitions.push({ t: b, phase: k, from: stateId, to: next, rule: ruleIdx, bad: ruleIdx >= 0 && !!rules[ruleIdx].bad, missing });
-    stateId = next;
-    const ns = c.zustaende[next];
-    for (const i of list) {
-      if (!i.def.ongoing || i.cancelled || i.done > b || i.end <= b) continue;
-      if (ns.endOngoing?.includes(i.m)) i.end = b;
-    }
+    enter(next, b);
   }
+  applySets(T);
   if (leftT != null) for (const i of list) if (i.def.ongoing && i.end > leftT) i.end = leftT;
+
+  // Was am nächsten Phasenende passiert, wenn nichts mehr dazukommt (nur für die Übungsleitung)
+  const forecast = () => {
+    const st = c.zustaende[stateId];
+    const next = arrival + (Math.max(0, Math.floor((T - arrival) / ex.phaseSec)) + 1) * ex.phaseSec;
+    if (T < arrival || st.dead || leftT != null || next > arrival + PHASES * ex.phaseSec) return null;
+    const rules = st.rules || [];
+    const hit = rules.find((r) => missingOf(r.when, next).length === 0);
+    const good = rules.find((r) => !r.bad);
+    return { t: next, to: hit ? hit.then : st.else ?? stateId, missing: (!hit || hit !== good) && good ? missingOf(good.when, next) : [] };
+  };
 
   const findingsAt = (x) => {
     const sid = stateAt(c, transitions, x);
@@ -134,6 +192,10 @@ function simPatient(ex, pat, list, T) {
         if (c.effekte[i.m]) Object.assign(f, c.effekte[i.m]);
       }
     }
+    // Was man sofort sieht, wenn die Maßnahme in diesem Zustand wirkt (nicht erst am Phasenende)
+    for (const [tok, vis] of Object.entries(st.sofort || {})) {
+      if (tok.split('|').some((m) => isDone(m, x))) Object.assign(f, vis);
+    }
     return f;
   };
 
@@ -144,6 +206,15 @@ function simPatient(ex, pat, list, T) {
     if (!i.def.reveals) continue;
     const f = findingsAt(i.done);
     for (const k of i.def.reveals) revealed[k] = { v: k === 'mstart' ? mstartPanel(f) : f[k], t: i.done };
+  }
+
+  // Sichtbar angelegtes Material und Lagerung – für alle am Patienten erkennbar
+  const visible = [];
+  for (const i of complete) {
+    const v = i.def.sicht;
+    if (!v || (i.def.ongoing && i.end <= T)) continue;
+    if (i.def.lage) for (let k = visible.length - 1; k >= 0; k--) if (visible[k].lage) visible.splice(k, 1);
+    if (!visible.some((x) => x.text === v)) visible.push({ text: v, lage: !!i.def.lage });
   }
 
   const triages = complete.filter((i) => i.m === 'triage').map((i) => ({ sk: i.ev.sk, t: i.done }));
@@ -164,9 +235,11 @@ function simPatient(ex, pat, list, T) {
     findings: findingsAt(T),
     findingsAt,
     revealed,
+    visible: visible.map((v) => v.text),
     triage: triages.at(-1) || null,
     triages,
     transitions,
+    forecast: forecast(),
     measures: list,
     transport,
     leftT,
@@ -204,7 +277,12 @@ function simUnits(ex, inst, T) {
     if (u.trigger === 'start') alarmT = 0;
     else if (u.trigger === 'ils') alarmT = firstIls ? firstIls.done : null;
     else if (u.trigger === 'pool') alarmT = alarmed[u.id] ?? null;
-    const arriveT = alarmT == null ? null : alarmT + u.delay;
+    let arriveT = alarmT == null ? null : alarmT + u.delay;
+    const sent = ex.events.find((e) => e.type === 'unit' && e.u === u.id && e.t <= T);
+    if (sent && (arriveT == null || sent.t < arriveT)) {
+      arriveT = sent.t;
+      if (alarmT == null || alarmT > sent.t) alarmT = sent.t;
+    }
     const used = inst.filter((i) => i.m === 'transport' && i.ev.u === u.id && !i.cancelled);
     const loads = used.length;
     const gone = used.find((i) => i.done <= T);
@@ -216,11 +294,23 @@ function simUnits(ex, inst, T) {
   });
 }
 
+// Eine Person kann ein oder zwei Helfer:innen spielen („1 Helfer = 2 Helfer“).
+export const slotId = (pid, k) => (k ? `${pid}~${k}` : pid);
+
 function allHelpers(ex, units, T) {
   const list = (ex.helpers || []).map((h) => ({ ...h, arriveT: 0 }));
+  const live = ex.mode === 'live';
+  if (live) {
+    for (const e of ex.events) {
+      if (e.type !== 'join' || e.t > T) continue;
+      const n = ex.hands || 1;
+      for (let k = 0; k < n; k++) list.push({ id: slotId(e.pid, k), pid: e.pid, slot: k, name: n > 1 ? `${e.name} ${k + 1}` : e.name, trupp: e.trupp, level: e.level || ex.level, arriveT: Math.max(0, e.t) });
+    }
+  }
   for (const u of units) {
     if (u.arriveT == null || u.arriveT > T) continue;
-    u.helpers.forEach((h, idx) => list.push({ id: `${u.id}-${idx}`, name: h.name, level: h.level, unit: u.id, arriveT: u.arriveT }));
+    // Live spielen echte Personen; nur die Notärztin kommt als Rolle dazu
+    u.helpers.forEach((h, idx) => (!live || h.level === 'na') && list.push({ id: `${u.id}-${idx}`, name: h.name, level: h.level, unit: u.id, arriveT: u.arriveT }));
   }
   return list;
 }
@@ -268,7 +358,10 @@ export function simulate(ex, t) {
   const end = Math.min(ex.endedAt ?? Infinity, exerciseEnd(ex));
   const T = Math.min(t, end);
   const inst = buildInstances(ex, T);
-  const patients = ex.patients.map((p) => simPatient(ex, p, inst.filter((i) => i.p === p.no), T));
+  const sets = ex.events.filter((e) => e.type === 'set' && e.t <= T);
+  const patients = allPatients(ex)
+    .filter((p) => p.no <= ex.patients.length || p.arrival <= T)
+    .map((p) => simPatient(ex, p, inst.filter((i) => i.p === p.no), sets.filter((e) => e.p === p.no), T));
   const units = simUnits(ex, inst, T);
   const helpers = allHelpers(ex, units, T);
   const iv = helperIntervals(ex, inst);
@@ -277,16 +370,16 @@ export function simulate(ex, t) {
     h.busy = busy || null;
     h.intervals = iv[h.id] || [];
   }
-  const trackMaterial = ex.mode === 'solo' || ex.material === 'app';
   return {
     t: T,
-    started: T >= 0,
+    started: ex.clock.start != null && T >= 0,
     ended: T >= end,
     end,
     patients,
     units,
     helpers,
-    inventory: trackMaterial ? inventory(ex, inst, units, T) : null,
+    inventory: inventory(ex, inst, units, T),
+    messages: ex.events.filter((e) => e.type === 'msg' && e.t <= T),
     instances: inst,
     ils: ex.events.filter((e) => e.type === 'ils' && e.t <= T),
   };
@@ -308,8 +401,6 @@ export function canStart(ex, sim, pNo, mId, opts = {}) {
   if (sim.ended) return { ok: false, reason: 'Übung beendet' };
   if (sp.status === 'wartet') return { ok: false, reason: 'Patient noch nicht aufgefunden' };
   if (sp.status === 'transportiert') return { ok: false, reason: 'Patient ist abtransportiert' };
-  if (ex.mode !== 'solo' && levelRank(def.level) > levelRank(ex.level)) return { ok: false, reason: 'Über eurer Qualifikation' };
-
   const running = runningOn(sp, T);
   if (running.some((i) => i.m === mId)) return { ok: false, reason: def.ongoing ? 'Läuft bereits' : 'Wird gerade durchgeführt' };
   const hands = running.filter((i) => i.done > T || i.def.bindsHelper).reduce((n, i) => n + (i.def.helpers || 1), 0);
@@ -318,11 +409,9 @@ export function canStart(ex, sim, pNo, mId, opts = {}) {
     if (!sp.measures.some((i) => i.m === r && !i.cancelled && i.done <= T)) return { ok: false, reason: `Erst: ${MEASURE[r].name}` };
   }
   if (def.special === 'transport') {
-    if (ex.mode === 'solo') {
-      const u = sim.units.find((x) => x.id === opts.unit);
-      if (!sim.units.some((x) => x.free)) return { ok: false, reason: 'Kein Transportmittel vor Ort' };
-      if (opts.unit && (!u || !u.free)) return { ok: false, reason: 'Fahrzeug nicht verfügbar' };
-    }
+    const u = sim.units.find((x) => x.id === opts.unit);
+    if (!sim.units.some((x) => x.free)) return { ok: false, reason: 'Kein Transportmittel vor Ort' };
+    if (opts.unit && (!u || !u.free)) return { ok: false, reason: 'Fahrzeug nicht verfügbar' };
   }
 
   if (sim.inventory && def.material) {
@@ -333,11 +422,10 @@ export function canStart(ex, sim, pNo, mId, opts = {}) {
     }
   }
 
-  if (ex.mode !== 'solo') return { ok: true, helpers: [] };
-
   const need = def.helpers || 1;
   const free = sim.helpers.filter((h) => !h.busy);
   const qualified = (h) => levelRank(h.level) >= levelRank(def.level);
+  if (opts.me) return canStartAs(sim, def, need, free, qualified, opts);
   if (opts.helpers) {
     const chosen = opts.helpers.map((id) => free.find((h) => h.id === id)).filter(Boolean);
     if (chosen.length < need) return { ok: false, reason: 'Gewählte Helfer:innen sind nicht frei' };
@@ -352,11 +440,37 @@ export function canStart(ex, sim, pNo, mId, opts = {}) {
   return { ok: true, helpers: [lead.id, ...rest.map((h) => h.id)] };
 }
 
-export function canIls(ex, sim) {
+// Live-Übung: Jede Person handelt mit den eigenen Händen. Reicht eine Person nicht,
+// wählt sie freie Kolleg:innen dazu (opts.mates); ohne Auswahl meldet needMates, wie viele fehlen.
+function canStartAs(sim, def, need, free, qualified, opts) {
+  const mine = free.filter((h) => h.pid === opts.me);
+  if (!sim.helpers.some((h) => h.pid === opts.me)) return { ok: false, reason: 'Du bist noch nicht in der Übung' };
+  const own = sim.helpers.find((h) => h.pid === opts.me);
+  if (!qualified(own)) {
+    // Über der eigenen Qualifikation: eine freie Notärztin vor Ort übernimmt
+    const pro = free.find((h) => h.unit && qualified(h));
+    if (pro) return { ok: true, helpers: [pro.id], by: pro.name };
+    return { ok: false, reason: sim.helpers.some((h) => h.unit && qualified(h)) ? 'Notärztin ist beschäftigt' : 'Über deiner Qualifikation' };
+  }
+  if (!mine.length) return { ok: false, reason: 'Du bist gerade gebunden' };
+  const team = mine.slice(0, need);
+  if (team.length < need) {
+    const mates = (opts.mates || []).map((id) => free.find((h) => h.id === id && h.pid && h.pid !== opts.me)).filter(Boolean);
+    team.push(...mates.slice(0, need - team.length));
+  }
+  if (team.length < need) {
+    const others = free.filter((h) => h.pid && h.pid !== opts.me);
+    if (others.length < need - team.length) return { ok: false, reason: `${need} freie Helfer:innen nötig` };
+    if (opts.mates) return { ok: false, reason: 'Gewählte Person ist nicht mehr frei' };
+    return { ok: true, helpers: team.map((h) => h.id), needMates: need - team.length };
+  }
+  return { ok: true, helpers: team.map((h) => h.id) };
+}
+
+export function canIls(ex, sim, me = null) {
   if (!sim.started || sim.ended) return { ok: false, reason: 'Übung läuft nicht' };
-  if (ex.mode !== 'solo') return { ok: true, helpers: [] };
-  const free = sim.helpers.filter((h) => !h.busy);
-  if (!free.length) return { ok: false, reason: 'Keine Helfer:in frei' };
+  const free = sim.helpers.filter((h) => !h.busy && (!me || h.pid === me));
+  if (!free.length) return { ok: false, reason: me ? 'Du bist gerade gebunden' : 'Keine Helfer:in frei' };
   return { ok: true, helpers: [free[0].id] };
 }
 
@@ -379,4 +493,3 @@ export function trueCounts(sim) {
   return c;
 }
 
-export { SK_RANK };

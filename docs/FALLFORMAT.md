@@ -52,6 +52,20 @@ Erlaubte Schlüssel stehen in `DEFAULT_FINDINGS` in `js/data/measures.js`. Für 
 
 `befund` in einem Zustand enthält nur die Abweichungen vom **Ausgangsbefund**, nicht vom vorherigen Zustand.
 
+## Sofort sichtbare Wirkung
+
+Der Zustand wechselt erst am Phasenende. Damit das Lagebild vorher nicht widersprüchlich ist (Tourniquet angelegt, Blut spritzt weiter), beschreibt `sofort`, was man direkt nach einer Maßnahme sieht:
+
+```js
+a: {
+  sk: 'I',
+  sofort: { 'tourniquet|druckverband': { bild: '… Die Blutung steht.' } },
+  rules: [ … ],
+}
+```
+
+`sofort` gilt nur in diesem Zustand. `effekte` am Fall gilt danach in jedem Zustand. Angelegtes Material und die Lagerung zeigt die App zusätzlich von selbst an (`sicht` in `measures.js`).
+
 ## Auswertung
 
 - `kritisch`: Maßnahmen mit Frist. `within` gibt Sekunden ab dem Auffinden an, `phase: n` bedeutet „bis Ende Phase n“. `transport` ist als Maßnahme erlaubt.

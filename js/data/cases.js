@@ -12,7 +12,8 @@
 //
 // befund       Ausgangsbefunde (Rest: gesunder Erwachsener)
 // zustaende    sk = richtige Sichtungskategorie in diesem Zustand, befund = Abweichungen vom Ausgangsbefund
-// effekte      Befunde, die sich sofort nach einer Maßnahme ändern
+// sofort       was man in diesem Zustand unmittelbar nach einer Maßnahme sieht (Lagebild, Äußerung)
+// effekte      Befunde, die sich sofort nach einer Maßnahme ändern (gelten danach in jedem Zustand)
 // kritisch     zeitkritische Maßnahmen für die Auswertung (within = Sekunden ab Auffinden, phase = bis Ende Phase n)
 // schaedlich   Maßnahmen, die in der Auswertung als Fehler markiert werden
 //
@@ -47,7 +48,7 @@ export const CASES = [
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'I', rules: [{ when: ['tourniquet|druckverband|kompression'], then: 'b_gestillt' }], else: 'b_schock' },
+      a: { sofort: { 'tourniquet|druckverband|kompression': { bild: 'Mann, ca. 35 Jahre, liegt blass am Boden, große Blutlache. Die Blutung am rechten Unterschenkel steht.', aeusserung: 'Aua! … Hört es auf? Mir ist kalt …' } }, sk: 'I', rules: [{ when: ['tourniquet|druckverband|kompression'], then: 'b_gestillt' }], else: 'b_schock' },
       b_gestillt: {
         sk: 'II',
         befund: { blutungStark: false, bild: 'Mann, ca. 35, liegt blass am Boden, Blutlache neben dem rechten Bein.', aeusserung: 'Mir ist kalt … ist das Bein noch dran?', af: 22, puls: 112, rr: '105/75' },
@@ -62,6 +63,7 @@ export const CASES = [
         rules: [{ when: ['waerme'], then: 'c_teil' }],
       },
       b_schock: {
+        sofort: { 'tourniquet|druckverband|kompression': { bild: 'Mann, ca. 35, liegt in einer großen Blutlache, kaum noch ansprechbar. Die Blutung steht.' } },
         sk: 'I',
         befund: { bild: 'Mann, ca. 35, liegt in einer großen Blutlache, kaum noch ansprechbar.', aeusserung: '(stöhnt, antwortet verlangsamt)', atmung: 'schnell, flach', af: 32, puls: 142, radialis: false, rekap: 4, rr: '75/40', spo2: 91, avpu: 'V', gcs: 12, befehle: false, haut: 'grau-blass, kaltschweißig' },
         rules: [{ when: ['tourniquet|druckverband|kompression'], then: 'c_kritisch' }],
@@ -117,7 +119,7 @@ export const CASES = [
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'I', rules: [{ when: ['ssl|guedel|atemwege'], then: 'b_frei' }], else: 'b_aspiration' },
+      a: { sofort: { ssl: { bild: 'Frau, ca. 55 Jahre, bewusstlos in stabiler Seitenlage, Blut am Hinterkopf. Die Atmung ist frei.', atmung: 'gleichmäßig, leise' }, 'guedel|atemwege': { atmung: 'gleichmäßig, leise' } }, sk: 'I', rules: [{ when: ['ssl|guedel|atemwege'], then: 'b_frei' }], else: 'b_aspiration' },
       b_frei: {
         sk: 'I',
         befund: { atmung: 'gleichmäßig, leise', af: 12, spo2: 92 },
@@ -125,6 +127,7 @@ export const CASES = [
         else: 'b_aspiration',
       },
       b_aspiration: {
+        sofort: { ssl: { bild: 'Frau, ca. 55, bewusstlos in stabiler Seitenlage, Erbrochenes läuft ab.' }, absaugen: { atmung: 'flach, unregelmäßig' } },
         sk: 'I',
         befund: { bild: 'Frau, ca. 55, liegt auf dem Rücken, Erbrochenes im Mundwinkel, brodelnde Atemgeräusche.', atmung: 'brodelnd, unregelmäßig', af: 8, spo2: 82, puls: 50, avpu: 'U', gcs: 5, auskultation: 'grobblasige Rasselgeräusche rechts' },
         rules: [{ when: ['ssl|absaugen'], then: 'c_hypox' }],
@@ -389,6 +392,7 @@ export const CASES = [
       b_besser: { sk: 'II', befund: { aeusserung: 'Es wird besser … ich krieg wieder Luft.', atmung: 'leicht pfeifend', af: 22, spo2: 95, puls: 108, rr: '110/70' } },
       b_teil: { sk: 'II', befund: { aeusserung: 'Etwas besser … aber das Atmen …', af: 26, spo2: 92, puls: 115, rr: '100/60' }, rules: [{ when: ['o2'], then: 'b_besser' }] },
       b_schock: {
+        sofort: { eigenmed: { bild: 'Frau, ca. 30, liegt, Gesicht stark geschwollen, der Autoinjektor wurde eben ausgelöst.' } },
         sk: 'I',
         befund: { bild: 'Frau, ca. 30, sackt zusammen, Lippen bläulich, Gesicht stark geschwollen.', aeusserung: '(kann kaum sprechen)', af: 36, spo2: 84, puls: 145, radialis: false, rr: '70/40', avpu: 'V', gcs: 13, befehle: false },
         rules: [{ when: ['eigenmed', 'o2'], then: 'c_kritisch' }, { when: ['eigenmed'], then: 'c_kritisch' }],
@@ -400,6 +404,7 @@ export const CASES = [
         rules: [{ when: ['o2', 'schocklage|okh'], then: 'b_teil' }],
       },
       c_arrest: {
+        sofort: { hlw: { bild: 'Frau, ca. 30, Gesicht blau-violett geschwollen, Herzdruckmassage läuft.' } },
         sk: 'I',
         befund: { bild: 'Frau, ca. 30, liegt reglos, Gesicht blau-violett geschwollen.', aeusserung: '', atmung: 'Schnappatmung', af: 4, spo2: null, puls: 0, radialis: false, rekap: 6, rr: 'nicht messbar', avpu: 'U', gcs: 3, befehle: false, ekg: 'pulslose elektrische Aktivität' },
         rules: [{ when: ['hlw', 'aed'], then: 'd_rosc' }],
@@ -445,10 +450,10 @@ export const CASES = [
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'I', rules: [{ when: ['ssl'], then: 'b_besser' }], else: 'b_gleich' },
+      a: { sofort: { ssl: { bild: 'Mann, ca. 35 Jahre, liegt schläfrig in stabiler Seitenlage, eingenässt, Speichel läuft ab.' } }, sk: 'I', rules: [{ when: ['ssl'], then: 'b_besser' }], else: 'b_gleich' },
       b_besser: { sk: 'II', befund: { aeusserung: 'Was … ist passiert? Wo bin ich?', af: 18, spo2: 96, puls: 96, avpu: 'A', gcs: 13, befehle: true }, else: 'c_wach' },
       c_wach: { sk: 'III', befund: { bild: 'Mann, ca. 35, sitzt erschöpft auf dem Boden.', aeusserung: 'Ich hatte wohl wieder einen Anfall … meine Tabletten.', gehfaehig: true, af: 16, spo2: 97, puls: 88, avpu: 'A', gcs: 15, befehle: true } },
-      b_gleich: { sk: 'I', befund: { af: 20, spo2: 92, puls: 108 }, rules: [{ when: ['ssl'], then: 'b_besser' }], else: 'c_anfall' },
+      b_gleich: { sofort: { ssl: { bild: 'Mann, ca. 35 Jahre, liegt schläfrig in stabiler Seitenlage, eingenässt.' } }, sk: 'I', befund: { af: 20, spo2: 92, puls: 108 }, rules: [{ when: ['ssl'], then: 'b_besser' }], else: 'c_anfall' },
       c_anfall: {
         sk: 'I',
         befund: { bild: 'Mann, ca. 35, krampft erneut, Arme und Beine zucken rhythmisch.', aeusserung: '', atmung: 'kaum Atmung während des Krampfes', af: 8, spo2: 80, puls: 130, avpu: 'U', gcs: 3 },
@@ -476,7 +481,7 @@ export const CASES = [
     sk: 'I',
     kontext: ['sandienst'],
     lernziel: 'Kreislaufstillstand erkennen (Schnappatmung = keine normale Atmung), sofort HLW, frühe Defibrillation mit AED.',
-    hinweis: 'Ohne HLW und AED am Ende von Phase 1 verstirbt der Patient. HLW bindet zwei Helfer. Nur im Sanitätsdienst-Kontext, nicht im MANV verwenden.',
+    hinweis: 'Ohne HLW und AED am Ende von Phase 1 verstirbt der Patient. Eine Person drückt, die zweite legt den AED an. Nur im Sanitätsdienst-Kontext, nicht im MANV verwenden.',
     befund: {
       bild: 'Mann, ca. 55 Jahre, ist plötzlich auf der Tanzfläche zusammengebrochen. Reagiert nicht, schnappt vereinzelt nach Luft.',
       aeusserung: '',
@@ -498,7 +503,7 @@ export const CASES = [
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'I', rules: [{ when: ['hlw', 'aed'], then: 'rosc' }, { when: ['hlw'], then: 'b_hlw' }], else: 'tot' },
+      a: { sofort: { hlw: { bild: 'Mann, ca. 55 Jahre, liegt auf der Tanzfläche, Herzdruckmassage läuft. Keine normale Atmung.' } }, sk: 'I', rules: [{ when: ['hlw', 'aed'], then: 'rosc' }, { when: ['hlw'], then: 'b_hlw' }], else: 'tot' },
       b_hlw: { sk: 'I', befund: { ekg: 'feines Kammerflimmern' }, rules: [{ when: ['hlw', 'aed'], then: 'rosc' }], else: 'tot' },
       rosc: {
         sk: 'I',
@@ -540,11 +545,12 @@ export const CASES = [
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'II', rules: [{ when: ['wundversorgung|druckverband', 'schiene|vakuum'], then: 'b_versorgt' }, { when: ['wundversorgung|druckverband'], then: 'b_teil' }], else: 'b_schlechter' },
+      a: { sofort: { 'wundversorgung|druckverband': { bild: 'Frau, ca. 20 Jahre, liegt am Boden. Linker Unterschenkel fehlgestellt, die Wunde ist steril abgedeckt.' } }, sk: 'II', rules: [{ when: ['wundversorgung|druckverband', 'schiene|vakuum'], then: 'b_versorgt' }, { when: ['wundversorgung|druckverband'], then: 'b_teil' }], else: 'b_schlechter' },
       b_versorgt: { sk: 'II', befund: { aeusserung: 'Danke, so geht es.', puls: 95, schmerz: 6 }, rules: [{ when: ['waerme'], then: 'c_gut' }] },
       c_gut: { sk: 'II', befund: { aeusserung: 'Wann komme ich ins Krankenhaus?', puls: 88, schmerz: 5, haut: 'blass, warm' } },
       b_teil: { sk: 'II', befund: { aeusserung: 'Es tut so weh, wenn ich mich bewege!', puls: 110, schmerz: 8 }, rules: [{ when: ['schiene|vakuum'], then: 'b_versorgt' }], else: 'c_schock' },
       b_schlechter: {
+        sofort: { 'wundversorgung|druckverband': { bild: 'Frau, ca. 20, liegt blass am Boden, die Wunde am linken Unterschenkel ist verbunden.' } },
         sk: 'II',
         befund: { bild: 'Frau, ca. 20, liegt am Boden, Blut sickert aus der Wunde am linken Unterschenkel.', aeusserung: 'Mir ist schwindelig …', puls: 118, rr: '110/75', haut: 'blass, kühl' },
         rules: [{ when: ['wundversorgung|druckverband', 'schiene|vakuum'], then: 'b_versorgt' }],
@@ -632,13 +638,14 @@ export const CASES = [
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'II', else: 'b' },
+      a: { sofort: { wundversorgung: { bild: 'Mann, ca. 30 Jahre, sitzt an eine Wand gelehnt, Verband an der Schläfe, wirkt benommen.' } }, sk: 'II', else: 'b' },
       b: {
         sk: 'II',
         befund: { bild: 'Mann, ca. 30, liegt und hält sich den Kopf, hat erbrochen.', aeusserung: 'Die Kopfschmerzen werden immer schlimmer.', gcs: 13, puls: 64, rr: '155/90' },
         else: 'c',
       },
       c: {
+        sofort: { ssl: { bild: 'Mann, ca. 30, liegt schläfrig in stabiler Seitenlage, reagiert nur auf lautes Ansprechen.' } },
         sk: 'I',
         befund: { bild: 'Mann, ca. 30, liegt schläfrig da, reagiert nur auf lautes Ansprechen.', aeusserung: '(murmelt)', puls: 54, rr: '175/95', avpu: 'V', gcs: 10, befehle: false, pupillen: 'rechts weiter als links, träge' },
         rules: [{ when: ['ssl', 'o2'], then: 'd_kritisch' }, { when: ['ssl'], then: 'd_kritisch' }],
@@ -646,6 +653,7 @@ export const CASES = [
       },
       d_kritisch: { sk: 'I', befund: { bild: 'Mann, ca. 30, in Seitenlage, reagiert nur auf Schmerzreiz.', aeusserung: '', af: 10, spo2: 94, puls: 50, rr: '185/100', avpu: 'P', gcs: 7, befehle: false, pupillen: 'rechts weit, kaum lichtreagibel' } },
       d_aspiration: {
+        sofort: { ssl: { bild: 'Mann, ca. 30, bewusstlos in stabiler Seitenlage, Erbrochenes läuft ab.' } },
         sk: 'I',
         befund: { bild: 'Mann, ca. 30, liegt auf dem Rücken, Erbrochenes im Gesicht.', aeusserung: '', atmung: 'schnarchend, brodelnd', af: 8, spo2: 84, puls: 48, rr: '190/100', avpu: 'U', gcs: 6, befehle: false, pupillen: 'rechts weit, kaum lichtreagibel' },
         rules: [{ when: ['ssl|absaugen'], then: 'd_kritisch' }],
@@ -684,9 +692,10 @@ export const CASES = [
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'II', rules: [{ when: ['glukose'], then: 'b_gut' }], else: 'b_bewusstlos' },
+      a: { sofort: { glukose: { aeusserung: '(kaut langsam) Mhm … süß …' } }, sk: 'II', rules: [{ when: ['glukose'], then: 'b_gut' }], else: 'b_bewusstlos' },
       b_gut: { sk: 'III', befund: { bild: 'Mann, ca. 40, sitzt auf der Bank und isst einen Riegel.', aeusserung: 'Oh Mann … ich hab das Mittagessen vergessen. Danke!', gehfaehig: true, puls: 90, gcs: 15, bz: 95, haut: 'warm, leicht feucht' } },
       b_bewusstlos: {
+        sofort: { ssl: { bild: 'Mann, ca. 40, in stabiler Seitenlage, reagiert nicht richtig.' } },
         sk: 'I',
         befund: { bild: 'Mann, ca. 40, liegt neben der Bank am Boden, reagiert nicht richtig.', aeusserung: '(stöhnt)', af: 20, puls: 118, avpu: 'P', gcs: 8, befehle: false, bz: 28 },
         rules: [{ when: ['glukose'], then: 'c_aspiration', bad: true }, { when: ['na_therapie'], then: 'd_gut' }, { when: ['ssl'], then: 'c_ssl' }],
@@ -694,6 +703,7 @@ export const CASES = [
       },
       c_ssl: { sk: 'I', befund: { bild: 'Mann, ca. 40, in Seitenlage, reagiert nicht richtig.', aeusserung: '(stöhnt)', af: 18, puls: 115, avpu: 'P', gcs: 8, befehle: false, bz: 25 }, rules: [{ when: ['na_therapie'], then: 'd_gut' }] },
       c_aspiration: {
+        sofort: { ssl: { bild: 'Mann, ca. 40, in stabiler Seitenlage, noch leicht brodelnde Atmung.' } },
         sk: 'I',
         befund: { bild: 'Mann, ca. 40, liegt am Boden, brodelnde Atemgeräusche.', aeusserung: '', atmung: 'brodelnd', af: 28, spo2: 86, puls: 125, avpu: 'U', gcs: 6, befehle: false, bz: 25, auskultation: 'Rasselgeräusche rechts' },
         rules: [{ when: ['ssl|absaugen', 'na_therapie'], then: 'd_gut' }, { when: ['ssl|absaugen'], then: 'c_ssl' }],
@@ -733,7 +743,7 @@ export const CASES = [
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'II', rules: [{ when: ['eigenmed', 'okh|lagerung'], then: 'b_besser' }, { when: ['eigenmed|o2'], then: 'b_teil' }], else: 'b_schlechter' },
+      a: { sofort: { eigenmed: { aeusserung: '(atmet das Spray tief ein) Moment … gleich …' } }, sk: 'II', rules: [{ when: ['eigenmed', 'okh|lagerung'], then: 'b_besser' }, { when: ['eigenmed|o2'], then: 'b_teil' }], else: 'b_schlechter' },
       b_besser: { sk: 'III', befund: { bild: 'Junge Frau, ca. 18, sitzt aufrecht, atmet ruhiger.', aeusserung: 'Geht wieder … danke.', gehfaehig: true, atmung: 'leicht verlängerte Ausatmung', af: 20, spo2: 95, puls: 100, auskultation: 'leises Giemen' } },
       b_teil: { sk: 'II', befund: { aeusserung: 'Bisschen … besser.', af: 24, spo2: 93, puls: 108 }, rules: [{ when: ['okh|lagerung', 'eigenmed|betreuung'], then: 'b_besser' }] },
       b_schlechter: {
@@ -788,6 +798,7 @@ export const CASES = [
         else: 'd_vf',
       },
       d_vf: {
+        sofort: { hlw: { bild: 'Mann, ca. 60, liegt am Boden, Herzdruckmassage läuft. Keine normale Atmung.' } },
         sk: 'I',
         befund: { bild: 'Mann, ca. 60, ist plötzlich zusammengesackt, reagiert nicht, schnappt nach Luft.', aeusserung: '', atmung: 'Schnappatmung (keine normale Atmung)', af: 4, spo2: null, puls: 0, radialis: false, rekap: 5, rr: 'nicht messbar', avpu: 'U', gcs: 3, befehle: false, haut: 'grau-blass', ekg: 'Kammerflimmern' },
         rules: [{ when: ['hlw', 'aed'], then: 'rosc' }],
@@ -870,11 +881,12 @@ export const CASES = [
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'II', rules: [{ when: ['hitzekuehlung', 'trinken|schocklage'], then: 'b_besser' }, { when: ['hitzekuehlung'], then: 'b_teil' }], else: 'b_schlechter' },
+      a: { sofort: { hitzekuehlung: { bild: 'Mann, ca. 25 Jahre, liegt im Schatten, feuchte Tücher auf Stirn und Armen, Gesicht gerötet.' } }, sk: 'II', rules: [{ when: ['hitzekuehlung', 'trinken|schocklage'], then: 'b_besser' }, { when: ['hitzekuehlung'], then: 'b_teil' }], else: 'b_schlechter' },
       b_besser: { sk: 'III', befund: { bild: 'Mann, ca. 25, sitzt im Schatten.', aeusserung: 'Schon besser … darf ich noch was trinken?', gehfaehig: true, puls: 100, rr: '115/70', temp: 37.8, haut: 'warm, feucht' }, rules: [{ when: ['trinken'], then: 'c_gut' }] },
       c_gut: { sk: 'III', befund: { bild: 'Mann, ca. 25, sitzt im Schatten.', aeusserung: 'Alles gut, ich trink jetzt mehr Wasser.', gehfaehig: true, puls: 88, rr: '120/75', temp: 37.3, haut: 'warm, trocken' } },
-      b_teil: { sk: 'II', befund: { puls: 112, rr: '105/65', temp: 38.2 }, rules: [{ when: ['trinken|schocklage'], then: 'b_besser' }], else: 'b_schlechter' },
+      b_teil: { sofort: { hitzekuehlung: { bild: 'Mann, ca. 25 Jahre, liegt im Schatten, feuchte Tücher auf Stirn und Armen, Gesicht gerötet.' } }, sk: 'II', befund: { puls: 112, rr: '105/65', temp: 38.2 }, rules: [{ when: ['trinken|schocklage'], then: 'b_besser' }], else: 'b_schlechter' },
       b_schlechter: {
+        sofort: { hitzekuehlung: { bild: 'Mann, ca. 25, liegt im Schatten, wird gekühlt, wirkt verwirrt.' } },
         sk: 'I',
         befund: { bild: 'Mann, ca. 25, liegt in der Sonne, hat erbrochen, wirkt verwirrt.', aeusserung: 'Wo … wer seid ihr?', af: 28, puls: 135, rr: '90/55', temp: 39.8, gcs: 13, befehle: false, haut: 'heiß, gerötet, trocken' },
         rules: [{ when: ['hitzekuehlung', 'schocklage|lagerung'], then: 'c_erholt' }],
@@ -913,7 +925,7 @@ export const CASES = [
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'II', rules: [{ when: ['schocklage'], then: 'b_gut' }], else: 'b_gleich' },
+      a: { sofort: { schocklage: { bild: 'Junge Frau, ca. 17 Jahre, liegt mit hochgelagerten Beinen am Boden, ist wach.', aeusserung: 'Oh, das hilft schon ein bisschen.' } }, sk: 'II', rules: [{ when: ['schocklage'], then: 'b_gut' }], else: 'b_gleich' },
       b_gut: { sk: 'III', befund: { bild: 'Junge Frau, ca. 17, sitzt auf einer Decke.', aeusserung: 'Peinlich … geht wieder.', gehfaehig: true, puls: 72, rr: '110/70', haut: 'rosig' }, rules: [{ when: ['trinken'], then: 'c_gut' }] },
       c_gut: { sk: 'III', befund: { bild: 'Junge Frau, ca. 17, sitzt und trinkt.', aeusserung: 'Danke, mir geht’s gut.', gehfaehig: true, puls: 74, rr: '115/70', haut: 'rosig' } },
       b_gleich: { sk: 'II', befund: { aeusserung: 'Wenn ich mich aufsetze, wird mir wieder schwindelig.' }, rules: [{ when: ['schocklage'], then: 'b_gut' }] },
@@ -966,15 +978,17 @@ export const CASES = [
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'III', rules: [{ when: ['druckverband|wundversorgung'], then: 'b_gut' }], else: 'b_blutet' },
+      a: { sofort: { 'druckverband|wundversorgung': { bild: 'Mann, ca. 30 Jahre, steht mit verbundener linker Hand. Glasscherben am Boden.', aeusserung: 'Danke, sieht ja wild aus.' } }, sk: 'III', rules: [{ when: ['druckverband|wundversorgung'], then: 'b_gut' }], else: 'b_blutet' },
       b_gut: { sk: 'III', befund: { aeusserung: 'Danke! Kann ich wieder zu meinen Freunden?' } },
       b_blutet: {
+        sofort: { 'druckverband|wundversorgung': { bild: 'Mann, ca. 30, etwas blass, die linke Hand ist frisch verbunden.' } },
         sk: 'III',
         befund: { bild: 'Mann, ca. 30, Taschentuch durchgeblutet, Blut tropft auf den Boden.', aeusserung: 'Mir wird ein bisschen flau …', puls: 98, haut: 'blass' },
         rules: [{ when: ['druckverband|wundversorgung'], then: 'b_gut' }],
         else: 'c_kollaps',
       },
       c_kollaps: {
+        sofort: { 'druckverband|wundversorgung': { bild: 'Mann, ca. 30, sitzt blass am Boden, die linke Hand ist verbunden.' } },
         sk: 'II',
         befund: { bild: 'Mann, ca. 30, sitzt blass am Boden, die Hand blutet weiter.', aeusserung: 'Mir ist schwarz vor Augen geworden …', gehfaehig: false, puls: 108, rr: '105/65', haut: 'blass, schweißig' },
         rules: [{ when: ['druckverband|wundversorgung', 'schocklage'], then: 'b_gut' }],
@@ -1042,18 +1056,21 @@ export const CASES = [
     zustaende: {
       a: { sk: 'III', rules: [{ when: ['betreuung', 'waerme'], then: 'b_beobachtet' }, { when: ['betreuung|waerme'], then: 'b_beobachtet' }], else: 'b_schlaefrig' },
       b_beobachtet: {
+        sofort: { ssl: { bild: 'Mann, ca. 20, liegt müde in stabiler Seitenlage auf einer Decke.' } },
         sk: 'II',
         befund: { bild: 'Mann, ca. 20, liegt müde auf einer Decke.', aeusserung: 'Mir ist schlecht …', gehfaehig: false, gcs: 13 },
         rules: [{ when: ['ssl'], then: 'c_ssl' }],
         else: 'c_erbrechen',
       },
       b_schlaefrig: {
+        sofort: { ssl: { bild: 'Mann, ca. 20, schläft in stabiler Seitenlage, kaum weckbar.' } },
         sk: 'I',
         befund: { bild: 'Mann, ca. 20, liegt allein auf dem Rücken, schläft, kaum weckbar.', aeusserung: '(brummt)', gehfaehig: false, af: 10, avpu: 'P', gcs: 9, befehle: false, temp: 35.4, haut: 'kühl, blass' },
         rules: [{ when: ['ssl', 'waerme'], then: 'c_ssl' }, { when: ['ssl'], then: 'c_ssl' }],
         else: 'c_aspiration',
       },
       c_erbrechen: {
+        sofort: { ssl: { bild: 'Mann, ca. 20, in stabiler Seitenlage, hat erbrochen.' } },
         sk: 'I',
         befund: { bild: 'Mann, ca. 20, liegt auf dem Rücken, hat erbrochen.', aeusserung: '(würgt)', gehfaehig: false, avpu: 'V', gcs: 11, befehle: false },
         rules: [{ when: ['ssl|absaugen'], then: 'c_ssl' }],
@@ -1061,6 +1078,7 @@ export const CASES = [
       },
       c_ssl: { sk: 'I', befund: { bild: 'Mann, ca. 20, in stabiler Seitenlage, schläft, atmet ruhig.', aeusserung: '', gehfaehig: false, af: 12, spo2: 95, avpu: 'V', gcs: 11, befehle: false, temp: 35.8 } },
       c_aspiration: {
+        sofort: { ssl: { bild: 'Mann, ca. 20, in stabiler Seitenlage, röchelt noch leicht.' } },
         sk: 'I',
         befund: { bild: 'Mann, ca. 20, liegt auf dem Rücken, Erbrochenes im Gesicht, röchelt.', aeusserung: '', gehfaehig: false, atmung: 'brodelnd', af: 26, spo2: 84, avpu: 'U', gcs: 7, befehle: false, temp: 35.2, auskultation: 'Rasselgeräusche rechts' },
         rules: [{ when: ['ssl|absaugen', 'o2'], then: 'c_ssl' }],
@@ -1090,7 +1108,7 @@ export const CASES = [
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'III', rules: [{ when: ['lagerung', 'kuehlen'], then: 'b_gut' }, { when: ['lagerung|kuehlen'], then: 'b_teil' }], else: 'b_blutet' },
+      a: { sofort: { lagerung: { bild: 'Junge, ca. 16 Jahre, sitzt mit nach vorn gebeugtem Kopf, die Nase blutet noch leicht.' } }, sk: 'III', rules: [{ when: ['lagerung', 'kuehlen'], then: 'b_gut' }, { when: ['lagerung|kuehlen'], then: 'b_teil' }], else: 'b_blutet' },
       b_gut: { sk: 'III', befund: { aeusserung: 'Hat aufgehört. Danke!' } },
       b_teil: { sk: 'III', befund: { aeusserung: 'Es blutet weniger.' }, rules: [{ when: ['lagerung|kuehlen'], then: 'b_gut' }] },
       b_blutet: { sk: 'III', befund: { aeusserung: 'Mir ist schlecht, ich hab Blut geschluckt.', puls: 100 }, rules: [{ when: ['lagerung'], then: 'b_teil' }] },
@@ -1150,7 +1168,7 @@ export const CASES = [
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'III', rules: [{ when: ['wasserkuehlung', 'betreuung'], then: 'b_gut' }, { when: ['wasserkuehlung|brandwunde'], then: 'b_teil' }], else: 'b_schlechter' },
+      a: { sofort: { wasserkuehlung: { aeusserung: '(schluchzt) Das Wasser tut gut …' } }, sk: 'III', rules: [{ when: ['wasserkuehlung', 'betreuung'], then: 'b_gut' }, { when: ['wasserkuehlung|brandwunde'], then: 'b_teil' }], else: 'b_schlechter' },
       b_gut: { sk: 'III', befund: { aeusserung: 'Kommt Mama gleich?', puls: 100, schmerz: 3 } },
       b_teil: { sk: 'III', befund: { aeusserung: '(schluchzt) Wo ist Mama?', puls: 110, schmerz: 5 }, rules: [{ when: ['betreuung'], then: 'b_gut' }] },
       b_schlechter: { sk: 'III', befund: { aeusserung: '(schreit, lässt niemanden an die Hand)', puls: 135, schmerz: 8 }, rules: [{ when: ['wasserkuehlung|brandwunde', 'betreuung'], then: 'b_teil' }] },
@@ -1179,15 +1197,16 @@ export const CASES = [
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'III', rules: [{ when: ['lagerung'], then: 'b_gut' }], else: 'b_vcs' },
+      a: { sofort: { lagerung: { bild: 'Frau, ca. 30 Jahre, sichtbar schwanger, liegt auf der linken Seite.' } }, sk: 'III', rules: [{ when: ['lagerung'], then: 'b_gut' }], else: 'b_vcs' },
       b_gut: { sk: 'III', befund: { aeusserung: 'Auf der Seite ist es besser. Das Baby bewegt sich.', puls: 88, rr: '118/72' } },
       b_vcs: {
+        sofort: { lagerung: { bild: 'Schwangere Frau, ca. 30, liegt auf der linken Seite, noch blass.' } },
         sk: 'II',
         befund: { bild: 'Schwangere Frau, ca. 30, liegt flach auf dem Rücken, wird blass und gähnt.', aeusserung: 'Mir wird so schwarz vor Augen …', gehfaehig: false, puls: 115, rr: '85/50', haut: 'blass, schweißig' },
         rules: [{ when: ['lagerung'], then: 'b_gut' }],
         else: 'c_vcs',
       },
-      c_vcs: { sk: 'I', befund: { bild: 'Schwangere Frau, ca. 30, liegt flach auf dem Rücken, kaum ansprechbar.', aeusserung: '(stöhnt)', gehfaehig: false, puls: 125, radialis: false, rr: '75/40', gcs: 13, befehle: false, avpu: 'V', haut: 'blass, schweißig' }, rules: [{ when: ['lagerung'], then: 'b_vcs' }] },
+      c_vcs: { sofort: { lagerung: { bild: 'Schwangere Frau, ca. 30, liegt auf der linken Seite, sehr blass.' } }, sk: 'I', befund: { bild: 'Schwangere Frau, ca. 30, liegt flach auf dem Rücken, kaum ansprechbar.', aeusserung: '(stöhnt)', gehfaehig: false, puls: 125, radialis: false, rr: '75/40', gcs: 13, befehle: false, avpu: 'V', haut: 'blass, schweißig' }, rules: [{ when: ['lagerung'], then: 'b_vcs' }] },
     },
     effekte: {},
     kritisch: [{ any: ['lagerung'], phase: 1, label: 'Linksseitenlage' }],
@@ -1241,15 +1260,17 @@ export const CASES = [
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'III', rules: [{ when: ['wundversorgung|druckverband'], then: 'b_gut' }], else: 'b_blutet' },
+      a: { sofort: { 'wundversorgung|druckverband': { bild: 'Mann, ca. 65 Jahre, steht, frischer Verband um die Stirn.' } }, sk: 'III', rules: [{ when: ['wundversorgung|druckverband'], then: 'b_gut' }], else: 'b_blutet' },
       b_gut: { sk: 'III', befund: { aeusserung: 'Danke. Hab ich noch Blut im Gesicht?' } },
       b_blutet: {
+        sofort: { 'wundversorgung|druckverband': { bild: 'Mann, ca. 65, frischer Verband um die Stirn, Blut im Gesicht.' } },
         sk: 'III',
         befund: { bild: 'Mann, ca. 65, Tuch durchgeblutet, Blut läuft ins Auge.', aeusserung: 'Hm, das hört ja gar nicht auf …', puls: 96 },
         rules: [{ when: ['wundversorgung|druckverband'], then: 'b_gut' }],
         else: 'c_schwindel',
       },
       c_schwindel: {
+        sofort: { 'wundversorgung|druckverband': { bild: 'Mann, ca. 65, sitzt am Boden, frischer Verband um die Stirn.' } },
         sk: 'II',
         befund: { bild: 'Mann, ca. 65, sitzt am Boden, das Gesicht voller Blut.', aeusserung: 'Mir ist schwindelig …', gehfaehig: false, puls: 108, rr: '110/70', haut: 'blass' },
         rules: [{ when: ['wundversorgung|druckverband'], then: 'b_gut' }],
@@ -1268,7 +1289,7 @@ export const CASES = [
     sk: 'ex',
     kontext: ['manv'],
     lernziel: 'mSTaRT: keine Atmung nach Freimachen der Atemwege → tot. Im MANV keine Reanimation; Ressourcen für Lebende.',
-    hinweis: 'Reanimation bindet zwei Helfer und wird als Fehler gewertet.',
+    hinweis: 'Reanimation bindet dauerhaft Helfer und wird als Fehler gewertet.',
     befund: {
       bild: 'Mann, ca. 40 Jahre, liegt unter Trümmern eingeklemmt, schwerste Kopfverletzung, bewegt sich nicht.',
       bodycheck: 'Offene Schädelverletzung mit Austritt von Hirngewebe, Brustkorb eingedrückt.',
@@ -1280,7 +1301,7 @@ export const CASES = [
     },
     effekte: {},
     kritisch: [],
-    schaedlich: [{ m: 'hlw', hint: 'Im MANV keine Reanimation bei fehlender Atmung nach Freimachen der Atemwege – bindet zwei Helfer.' }],
+    schaedlich: [{ m: 'hlw', hint: 'Im MANV keine Reanimation bei fehlender Atmung nach Freimachen der Atemwege – bindet dauerhaft Helfer.' }],
   },
 ];
 

@@ -1,55 +1,69 @@
-// Übungen anlegen, Übungscodes und Ergebniscodes.
+// Übungen anlegen: Szenario, eigene Zusammenstellung oder Zufallslage.
 import { CASE } from './data/cases.js';
 import { SCENARIO } from './data/scenarios.js';
-import { levelRank } from './data/measures.js';
 
-const rid = () => Math.random().toString(36).slice(2, 8);
+export const rid = () => Math.random().toString(36).slice(2, 8);
 
-// Baut aus Szenario bzw. eigener Fallauswahl eine Übung.
-//  mode    'solo' (alles auf einem Gerät), 'trainer' (Übungsleitung), 'device' (Patientengerät)
+// Baut aus Szenario bzw. Patientenliste eine Übung.
+//  mode   'solo' = alles auf einem Gerät, 'live' = jede Person mit eigenem Handy über den Server
+//  hands  live: wie viele Helfer:innen eine Person spielt (1 oder 2)
+//  karten live: Patienten liegen als nummerierte Karten im Raum, sonst Liste auf dem Handy
 export function createExercise(o) {
   const sc = o.scenarioId ? SCENARIO[o.scenarioId] : null;
+  const live = o.mode === 'live';
   const phaseSec = Math.round((o.phaseMin || 5) * 60);
   const entries = o.patients || sc.patients.map((p) => ({ case: p.case, arrival: p.arrival }));
-  const patients = entries.map((p, i) => ({ no: i + 1, caseId: p.case, arrival: Math.round((p.arrival || 0) * phaseSec) }));
   const level = o.level || sc?.stufe || 'san';
   const nHelpers = o.helpers ?? sc?.helpers ?? 2;
-  const ex = {
-    v: 1,
+  return {
+    v: 2,
     id: o.id || rid(),
     mode: o.mode,
     title: o.title || sc?.name || 'Eigene Übung',
     scenarioId: sc?.id || null,
     art: sc?.art || o.art || 'manv',
-    ils: sc?.ils || 'manv',
+    ils: sc?.ils || o.ils || 'manv',
     lage: sc?.lage || o.lage || '',
     lernziele: sc?.lernziele || [],
     level,
     phaseSec,
-    patients,
-    helpers:
-      o.mode === 'solo'
-        ? Array.from({ length: nHelpers }, (_, i) => ({ id: `h${i + 1}`, name: `Helfer:in ${i + 1}`, level }))
-        : [],
-    kits: o.kits || sc?.kits || ['sanrucksack', 'o2einheit'],
-    units: (o.mode === 'solo' ? sc?.units || defaultUnits() : []).map((u) => ({ ...u, delay: Math.round(u.delay * phaseSec) })),
-    parallel: o.parallel ?? (o.mode === 'solo' ? 3 : 2),
-    material: o.mode === 'solo' ? 'app' : o.material || 'karten',
+    patients: entries.map((p, i) => ({ no: i + 1, caseId: p.case, arrival: Math.round((p.arrival || 0) * phaseSec) })),
+    helpers: live ? [] : Array.from({ length: nHelpers }, (_, i) => ({ id: `h${i + 1}`, name: `Helfer:in ${i + 1}`, level })),
+    hands: o.hands || 1,
+    karten: o.karten ?? true,
     trupps: o.trupps || [],
-    hosted: o.hosted || null,
-    signal: o.signal ?? true,
-    clock: { start: o.startAt ?? Date.now(), pausedAt: null, pausedMs: 0 },
+    kits: o.kits || sc?.kits || ['sanrucksack', 'o2einheit'],
+    units: (sc?.units || o.units || []).map((u) => ({ ...u, delay: Math.round(u.delay * phaseSec) })),
+    parallel: o.parallel ?? (live ? 4 : 3),
+    clock: { start: o.startAt === undefined ? Date.now() : o.startAt, pausedAt: null, pausedMs: 0 },
     events: [],
     seq: 0,
     endedAt: null,
-    imported: {},
     created: Date.now(),
   };
-  return ex;
 }
 
-function defaultUnits() {
-  return [1, 2, 3, 4].map((n) => ({ id: `rtw${n}`, name: `RTW ${n}`, type: 'RTW', trigger: 'ils', delay: 0.4 + n * 0.2, transport: 1, helpers: [], kits: [] }));
+// Zufallslage mit passenden Einheiten.
+export function randomSetup(count, kontext, rand = Math.random) {
+  const sandienst = kontext === 'sandienst';
+  const rtw = (i, trigger, delay) => ({ id: `rtw${i}`, name: `RTW ${i}`, type: 'RTW', trigger, delay, transport: 1, helpers: [], kits: [] });
+  const nef = (i, trigger, delay) => ({ id: `nef${i}`, name: `NEF ${i}`, type: 'NEF', trigger, delay, transport: 0, helpers: [{ name: `Notärztin NEF ${i}`, level: 'na' }], kits: [] });
+  const units = sandienst
+    ? [1, 2, 3, 4].map((i) => rtw(i, 'pool', 0.5 + i * 0.05)).concat([1, 2].map((i) => nef(i, 'pool', 0.6)))
+    : Array.from({ length: Math.ceil(count / 2) + 1 }, (_, i) => rtw(i + 1, 'ils', 0.4 + i * 0.15)).concat([nef(1, 'ils', 0.5)]);
+  const kits = ['o2einheit', 'aed'];
+  for (let i = 0; i < Math.max(1, Math.ceil(count / 6)); i++) kits.unshift('sanrucksack');
+  return {
+    patients: mixCases(count, undefined, kontext, rand).map((c, i) => ({ case: c, arrival: sandienst ? i * 0.35 : 0 })),
+    title: sandienst ? `Zufallslage Sanitätsdienst (${count})` : `Zufallslage MANV (${count})`,
+    art: kontext,
+    ils: sandienst ? 'pool' : 'manv',
+    units,
+    kits,
+    lage: sandienst
+      ? 'Sanitätsdienst bei einer Großveranstaltung. Patienten kommen nacheinander zur Unfallhilfsstelle.'
+      : 'Unklare Lage mit mehreren Verletzten. Ihr seid als Erste vor Ort.',
+  };
 }
 
 // Patientenmischung nach Sichtungskategorien (Standard: 15 / 20 / 60 / 5 %).
@@ -73,111 +87,4 @@ export function mixCases(count, dist = { I: 0.15, II: 0.2, III: 0.6, ex: 0.05 },
   }
   while (out.length < count) out.push(pools.III[out.length % pools.III.length]);
   return out.sort(() => rand() - 0.5);
-}
-
-// ───────────── Codes ─────────────
-// Base64url (UTF-8) von kompaktem JSON. Mit Präfix, damit sich Codes erkennen lassen.
-
-export function b64urlEncode(str) {
-  const bytes = new TextEncoder().encode(str);
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-export function b64urlDecode(s) {
-  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
-  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
-}
-
-// Übungscode: alles, was ein Patientengerät braucht.
-export function encodeExercise(ex) {
-  const d = {
-    v: 1,
-    i: ex.id,
-    n: ex.title,
-    s: ex.scenarioId,
-    a: ex.art,
-    p: ex.patients.map((p) => [p.caseId, p.arrival]),
-    ph: ex.phaseSec,
-    lv: ex.level,
-    ma: ex.material,
-    pa: ex.parallel,
-    tr: ex.trupps,
-    st: Math.round(ex.clock.start / 1000),
-    sg: ex.signal ? 1 : 0,
-  };
-  return 'D1' + b64urlEncode(JSON.stringify(d));
-}
-
-export function decodeExercise(code) {
-  const c = String(code).trim().replace(/^.*[#&?]j=/, '').replace(/[&#].*$/, '');
-  if (!c.startsWith('D1')) throw new Error('Kein gültiger Übungscode');
-  const d = JSON.parse(b64urlDecode(c.slice(2)));
-  for (const [caseId] of d.p) if (!CASE[caseId]) throw new Error(`Fall ${caseId} ist in dieser App-Version unbekannt`);
-  return d;
-}
-
-// Übung aus einem decodierten Code; mode 'device' oder 'trainer'.
-export function exerciseFromCode(d, mode, hosted = null) {
-  const ex = createExercise({
-    mode,
-    id: d.i,
-    title: d.n,
-    scenarioId: d.s,
-    phaseMin: d.ph / 60,
-    level: d.lv,
-    material: d.ma,
-    parallel: d.pa,
-    trupps: d.tr,
-    hosted,
-    signal: !!d.sg,
-    startAt: d.st * 1000,
-    patients: d.p.map(([c, arr]) => ({ case: c, arrival: arr / (d.ph || 1) })),
-  });
-  ex.patients.forEach((p, i) => (p.arrival = d.p[i][1]));
-  ex.art = d.a || ex.art;
-  return ex;
-}
-
-// Ergebniscode eines Patientengeräts: Protokoll der eigenen Patienten.
-export function encodeResult(ex) {
-  const nos = new Set(ex.hosted || ex.patients.map((p) => p.no));
-  const ev = ex.events
-    .filter((e) => (e.type === 'm' && nos.has(e.p)) || e.type === 'stop')
-    .map((e) => (e.type === 'm' ? [e.id, e.t, e.p, e.m, e.sk || 0, e.by || 0] : [e.id, e.t, 0, '_stop', e.ref]));
-  return 'R1' + b64urlEncode(JSON.stringify({ i: ex.id, h: [...nos], e: ev }));
-}
-
-export function decodeResult(code) {
-  const c = String(code).trim().replace(/^.*[#&?]r=/, '').replace(/[&#].*$/, '');
-  if (!c.startsWith('R1')) throw new Error('Kein gültiger Ergebniscode');
-  return JSON.parse(b64urlDecode(c.slice(2)));
-}
-
-// Ergebnis eines Geräts in die Übung der Leitung übernehmen (ersetzt frühere Daten derselben Patienten).
-export function mergeResult(ex, r) {
-  if (r.i !== ex.id) throw new Error('Der Ergebniscode gehört zu einer anderen Übung');
-  const hosted = new Set(r.h);
-  const dropIds = new Set(ex.events.filter((e) => e.type === 'm' && hosted.has(e.p)).map((e) => e.id));
-  ex.events = ex.events.filter((e) => !(e.type === 'm' && hosted.has(e.p)) && !(e.type === 'stop' && dropIds.has(e.ref)));
-  const map = {};
-  for (const x of r.e) {
-    if (x[3] === '_stop') continue;
-    const id = (ex.seq = (ex.seq || 0) + 1);
-    map[x[0]] = id;
-    const e = { id, t: x[1], type: 'm', p: x[2], m: x[3] };
-    if (x[4]) e.sk = x[4];
-    if (x[5]) e.by = x[5];
-    ex.events.push(e);
-  }
-  for (const x of r.e) {
-    if (x[3] !== '_stop' || map[x[4]] == null) continue;
-    ex.events.push({ id: (ex.seq = ex.seq + 1), t: x[1], type: 'stop', ref: map[x[4]] });
-  }
-  for (const no of r.h) ex.imported[no] = Date.now();
-  return [...hosted];
-}
-
-export function qualifies(level, need) {
-  return levelRank(level) >= levelRank(need);
 }

@@ -1,19 +1,18 @@
 // Gemeinsamer Oberflächenzustand.
 export const S = {
-  view: 'home', // home | solo-setup | trainer-setup | join | run | trainer | debrief | library | help | print | result
+  view: 'home', // home | solo | lead-setup | join | run | lead | beamer | debrief | library | help | karten
   ex: null, // aktuelle Übung
   sim: null, // letzte Simulation
   sel: null, // gewählter Patient
-  tab: 'pat', // run: pat | ils | mat
+  tab: 'pat', // run: pat | ils | mat | lage   lead: pat | funk | team | beamer
   sheet: null, // offener Dialog
   toasts: [],
   form: {}, // Formularzustände
-  join: null, // decodierter Übungscode beim Beitreten
-  trupp: null, // gewählter Trupp (Patientengerät)
-  seenPatients: {}, // Patient bereits angesehen
+  join: null, // Übung, der gerade beigetreten wird
+  found: [], // live mit Karten: schon aufgesuchte Patienten
+  seen: {}, // Patient bereits angesehen
   debrief: null, // Übung, deren Auswertung angezeigt wird
-  libSel: null,
-  printOpts: { kit: 'sanrucksack', copies: 1 },
+  cards: 16, // Anzahl zu druckender Patientenkarten
 };
 
 let renderFn = () => {};
@@ -30,9 +29,9 @@ export function toast(text, kind = '') {
   setTimeout(() => {
     S.toasts = S.toasts.filter((t) => t.id !== id);
     toastFn();
-  }, 3200);
+  }, 3500);
 }
 
 export function baseUrl() {
-  return location.href.replace(/[#?].*$/, '');
+  return location.href.replace(/[#?].*$/, '').replace(/index\.html$/, '');
 }

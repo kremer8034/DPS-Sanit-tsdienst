@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { CASES, CASE } from '../js/data/cases.js';
 import { MEASURE, SK, ITEMS, KITS, DEFAULT_FINDINGS } from '../js/data/measures.js';
 import { SCENARIOS } from '../js/data/scenarios.js';
-import { simulate, canStart, addEvent, mstartResult, PHASES, canIls } from '../js/engine.js';
-import { createExercise, encodeExercise, decodeExercise, exerciseFromCode, encodeResult, decodeResult, mergeResult, mixCases } from '../js/exercise.js';
+import { simulate, canStart, addEvent, mstartResult, PHASES, canIls, trend } from '../js/engine.js';
+import { createExercise, mixCases, randomSetup } from '../js/exercise.js';
 import { evaluate } from '../js/evaluate.js';
 
 const tokens = (when) => when.flatMap((t) => t.replace(/^!/, '').split('|'));
@@ -183,14 +183,9 @@ test('Gestaffelte Patienten: Phasen laufen ab dem Auffinden', () => {
   assert.equal(simulate(ex, 60 + 300).patients[1].stateId, 'b_gleich');
 });
 
-test('HLW bindet zwei Helfer; ROSC beendet die HLW', () => {
-  const ex = createExercise({ mode: 'solo', patients: [{ case: 'S01', arrival: 0 }], phaseMin: 5, level: 'san', helpers: 2, kits: ['sanrucksack', 'aed', 'o2einheit'], startAt: 0 });
-  const c = canStart(ex, simulate(ex, 5), 1, 'hlw');
-  assert.ok(c.ok);
-  assert.equal(c.helpers.length, 2);
-  addEvent(ex, { type: 'm', t: 5, p: 1, m: 'hlw', h: c.helpers });
-  assert.equal(canStart(ex, simulate(ex, 20), 1, 'aed').ok, false, 'niemand frei');
-  ex.helpers.push({ id: 'h3', name: 'H3', level: 'san' });
+test('HLW und AED gleichzeitig mit zwei Helfern: Kreislauf kehrt zurück, HLW endet', () => {
+  const ex = createExercise({ mode: 'solo', patients: [{ case: 'S01', arrival: 0 }], phaseMin: 5, level: 'san', helpers: 2, kits: ['sanrucksack', 'aed'], startAt: 0 });
+  addEvent(ex, { type: 'm', t: 5, p: 1, m: 'hlw', h: canStart(ex, simulate(ex, 5), 1, 'hlw').helpers });
   const a = canStart(ex, simulate(ex, 20), 1, 'aed');
   assert.ok(a.ok, a.reason);
   addEvent(ex, { type: 'm', t: 20, p: 1, m: 'aed', h: a.helpers });
@@ -199,33 +194,109 @@ test('HLW bindet zwei Helfer; ROSC beendet die HLW', () => {
   assert.equal(s.helpers.filter((h) => h.busy).length, 0);
 });
 
-test('Gruppenmodus: parallele Maßnahmen je Patient begrenzt, Qualifikation geprüft', () => {
-  const ex = createExercise({ mode: 'device', patients: [{ case: 'T01', arrival: 0 }], phaseMin: 15, level: 'sanh', parallel: 2, startAt: 0 });
-  addEvent(ex, { type: 'm', t: 1, p: 1, m: 'bodycheck' });
-  addEvent(ex, { type: 'm', t: 1, p: 1, m: 'anamnese' });
-  const s = simulate(ex, 5);
-  assert.match(canStart(ex, s, 1, 'puls').reason, /Höchstens 2/);
-  assert.match(canStart(ex, simulate(ex, 200), 1, 'rr').reason, /Qualifikation/);
+test('Tote lassen sich sichten und zählen als gesichtet', () => {
+  const ex = createExercise({ mode: 'solo', patients: [{ case: 'X01', arrival: 0 }], phaseMin: 5, startAt: 0 });
+  for (const m of ['mstart', 'triage', 'hlw']) assert.ok(canStart(ex, simulate(ex, 1), 1, m).ok, m);
+  addEvent(ex, { type: 'm', t: 1, p: 1, m: 'triage', sk: 'ex', h: ['h1'] });
+  const ev = evaluate(ex, simulate(ex, 60));
+  assert.equal(ev.summary.ungesichtet, 0);
+  assert.equal(ev.patients[0].triage.verdict, 'richtig');
 });
 
-test('Übungscode und Ergebniscode: Hin und zurück', () => {
-  const trainer = createExercise({ mode: 'trainer', scenarioId: 'kleinbus', phaseMin: 15, startAt: 1_700_000_000_000 });
-  const code = encodeExercise(trainer);
-  const d = decodeExercise(`https://x.example/#j=${code}`);
-  const dev = exerciseFromCode(d, 'device', [1, 2]);
-  assert.equal(dev.patients.length, trainer.patients.length);
-  assert.equal(dev.clock.start, trainer.clock.start);
-  const m = addEvent(dev, { type: 'm', t: 5, p: 1, m: 'kompression', by: 'Trupp 1' });
-  addEvent(dev, { type: 'm', t: 7, p: 2, m: 'o2' });
-  addEvent(dev, { type: 'stop', t: 950, ref: m.id });
-  addEvent(dev, { type: 'm', t: 30, p: 1, m: 'triage', sk: 'I' });
-  const r = decodeResult(encodeResult(dev));
-  mergeResult(trainer, r);
-  mergeResult(trainer, r); // erneutes Einlesen ersetzt, verdoppelt nicht
-  assert.equal(trainer.events.filter((e) => e.type === 'm').length, 3);
-  const sim = simulate(trainer, 15 * 60);
-  assert.equal(sim.patients[0].stateId, 'b_gestillt');
-  assert.equal(sim.patients[0].triage.sk, 'I');
+test('Das Lagebild zeigt die Wirkung sofort, nicht erst am Phasenende', () => {
+  const ex = soloBleed();
+  addEvent(ex, { type: 'm', t: 5, p: 1, m: 'tourniquet', h: ['h1'] });
+  assert.match(simulate(ex, 40).patients[0].findings.bild, /spritzt/);
+  const p = simulate(ex, 60).patients[0];
+  assert.doesNotMatch(p.findings.bild, /spritzt/);
+  assert.deepEqual(p.visible, ['Tourniquet']);
+  const ex2 = soloBleed();
+  addEvent(ex2, { type: 'm', t: 5, p: 1, m: 'schocklage', h: ['h1'] });
+  addEvent(ex2, { type: 'm', t: 60, p: 1, m: 'okh', h: ['h1'] });
+  assert.deepEqual(simulate(ex2, 100).patients[0].visible, ['Oberkörper hochgelagert'], 'neue Lagerung ersetzt die alte');
+});
+
+test('Sofort-Bilder verweisen auf bekannte Maßnahmen und Befunde', () => {
+  for (const c of CASES)
+    for (const [sid, st] of Object.entries(c.zustaende))
+      for (const [tok, vis] of Object.entries(st.sofort || {})) {
+        for (const m of tok.split('|')) assert.ok(MEASURE[m], `${c.id}.${sid}: ${m}`);
+        for (const k of Object.keys(vis)) assert.ok(k in DEFAULT_FINDINGS, `${c.id}.${sid}: ${k}`);
+      }
+});
+
+test('Auswertung verlangt nur Maßnahmen, die mit der Qualifikation möglich waren', () => {
+  const run = (level) => {
+    const ex = createExercise({ mode: 'solo', patients: [{ case: 'T10', arrival: 0 }], phaseMin: 5, level, startAt: 0 });
+    return evaluate(ex, simulate(ex, 1500)).patients[0];
+  };
+  assert.equal(run('sanh').kritisch.length, 0);
+  assert.equal(run('sanh').verpasst.some((v) => /Glukose/.test(v.text)), false);
+  assert.equal(run('san').kritisch.length, 2);
+});
+
+function live(o = {}) {
+  const ex = createExercise({ mode: 'live', patients: [{ case: 'T01', arrival: 0 }, { case: 'G01', arrival: 0 }], phaseMin: 5, kits: ['sanrucksack', 'ktw'], startAt: 0, units: [{ id: 'nef1', name: 'NEF 1', type: 'NEF', trigger: 'ils', delay: 1, transport: 0, helpers: [{ name: 'Notärztin', level: 'na' }], kits: [] }], ...o });
+  for (const [pid, level] of [['pa', 'san'], ['pb', 'sanh']]) addEvent(ex, { type: 'join', t: -1, pid, name: pid, trupp: 'A', level });
+  return ex;
+}
+
+test('Live: eine Person kann nur an einer Stelle arbeiten', () => {
+  const ex = live();
+  const c = canStart(ex, simulate(ex, 1), 1, 'druckverband', { me: 'pa' });
+  assert.deepEqual(c.helpers, ['pa']);
+  addEvent(ex, { type: 'm', t: 1, p: 1, m: 'druckverband', h: c.helpers });
+  assert.match(canStart(ex, simulate(ex, 5), 2, 'puls', { me: 'pa' }).reason, /gebunden/);
+  assert.ok(canStart(ex, simulate(ex, 5), 2, 'puls', { me: 'pb' }).ok);
+  assert.match(canStart(ex, simulate(ex, 5), 2, 'rr', { me: 'pb' }).reason, /Qualifikation/);
+});
+
+test('Live: Zwei-Personen-Maßnahme braucht eine freie Kolleg:in; „zwei Helfer“ schafft sie allein', () => {
+  const ex = live();
+  const c = canStart(ex, simulate(ex, 1), 1, 'vakuum', { me: 'pa' });
+  assert.equal(c.needMates, 1);
+  assert.deepEqual(canStart(ex, simulate(ex, 1), 1, 'vakuum', { me: 'pa', mates: ['pb'] }).helpers, ['pa', 'pb']);
+  addEvent(ex, { type: 'm', t: 1, p: 2, m: 'bodycheck', h: ['pb'] });
+  assert.equal(canStart(ex, simulate(ex, 5), 1, 'vakuum', { me: 'pa', mates: ['pb'] }).ok, false);
+  const two = live({ hands: 2 });
+  assert.deepEqual(canStart(two, simulate(two, 1), 1, 'vakuum', { me: 'pa' }).helpers, ['pa', 'pa~1']);
+});
+
+test('Live: Eingriffe der Leitung – Fahrzeug, Zustand, neuer Patient, Durchsage', () => {
+  const ex = live();
+  assert.match(canStart(ex, simulate(ex, 10), 1, 'na_therapie', { me: 'pa' }).reason, /Qualifikation/);
+  addEvent(ex, { type: 'unit', t: 10, u: 'nef1' });
+  assert.deepEqual(canStart(ex, simulate(ex, 11), 1, 'na_therapie', { me: 'pa' }).helpers, ['nef1-0']);
+  addEvent(ex, { type: 'set', t: 20, p: 1, to: 'c_stabil' });
+  assert.equal(simulate(ex, 19).patients[0].stateId, 'a');
+  assert.equal(simulate(ex, 25).patients[0].stateId, 'c_stabil');
+  addEvent(ex, { type: 'patient', t: 30, caseId: 'G02' });
+  assert.equal(simulate(ex, 29).patients.length, 2);
+  const s = simulate(ex, 40);
+  assert.equal(s.patients[2].no, 3);
+  assert.equal(s.patients[2].arrival, 30);
+  assert.equal(s.end, 30 + PHASES * 300);
+  addEvent(ex, { type: 'msg', t: 45, text: 'Test' });
+  assert.equal(simulate(ex, 50).messages.length, 1);
+});
+
+test('Vorhersage nennt, was bis zum Phasenende fehlt', () => {
+  const ex = live();
+  const f = simulate(ex, 10).patients[0].forecast;
+  assert.equal(f.to, 'b_schock');
+  assert.equal(f.t, 300);
+  assert.match(f.missing[0], /tourniquet/);
+  addEvent(ex, { type: 'm', t: 10, p: 1, m: 'tourniquet', h: ['pa'] });
+  assert.equal(simulate(ex, 12).patients[0].forecast.to, 'b_gestillt', 'laufende Maßnahme wird rechtzeitig fertig');
+});
+
+test('Zufallslagen sind spielbar', () => {
+  for (const k of ['manv', 'sandienst']) {
+    const ex = createExercise({ mode: 'solo', ...randomSetup(12, k), startAt: 0 });
+    assert.equal(ex.patients.length, 12);
+    assert.equal(ex.ils, k === 'manv' ? 'manv' : 'pool');
+    assert.ok(simulate(ex, 100).units.length > 3);
+  }
 });
 
 test('Auswertung erkennt Untertriage, verpasste Bedingungen und schädliche Maßnahmen', () => {
@@ -258,5 +329,18 @@ test('Jeder Fall durchläuft unbehandelt alle Phasen ohne Fehler', () => {
     const s = simulate(ex, PHASES * 60);
     assert.ok(s.ended);
     assert.ok(s.patients[0].findings.bild, `${c.id}: kein Bild`);
+  }
+});
+
+test('Schweregrad: Verschlechterung wird auch innerhalb derselben Kategorie erkannt', () => {
+  const T01 = CASE.T01;
+  assert.equal(trend(T01, 'a', 'b_schock'), 1);
+  assert.equal(trend(T01, 'a', 'b_gestillt'), -1);
+  assert.equal(trend(CASE.T03, 'c_spannung', 'd_peri'), 1);
+  // Der erste Schritt ohne Hilfe führt nie zu einer Besserung (Ausnahme: erholt sich von selbst)
+  for (const c of CASES) {
+    const st = c.zustaende[c.start];
+    if (st.else) assert.ok(trend(c, c.start, st.else) >= 0, c.id);
+    for (const r of st.rules || []) if (!r.bad) assert.ok(trend(c, c.start, r.then) <= trend(c, c.start, st.else || c.start), `${c.id}: Regel zu ${r.then}`);
   }
 });

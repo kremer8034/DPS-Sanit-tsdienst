@@ -2,6 +2,7 @@
 import { S } from './state.js';
 import { esc, fmtDur, skTag, icon } from './h.js';
 import { topbar, mstartHelp, rulesHelp } from './views-run.js';
+import { ILS_DUR } from '../engine.js';
 import { CASES, CASE } from '../data/cases.js';
 import { MEASURES, MEASURE, CATEGORIES, LEVELS, FINDING, formatFinding, DEFAULT_FINDINGS } from '../data/measures.js';
 import { missingText } from '../evaluate.js';
@@ -69,28 +70,21 @@ export function viewHelp() {
   return `${topbar({ title: 'Anleitung & Regeln', left: back })}
   <main class="wrap narrow stack-lg">
     <section class="prose">
-      <h2>Was ist die Dynamische Patientensimulation?</h2>
-      <p>Die DPS ist ein Trainingssystem für Patientenablage und Behandlungsplatz. Patienten verändern sich in fünf Phasen: Am Ende jeder Phase wird geprüft, ob die nötigen Maßnahmen erfolgt sind. Danach wird der Patient besser, bleibt gleich oder wird schlechter. Jede Maßnahme kostet Zeit, Material ist begrenzt. Diese App überträgt das Prinzip der Papierkarten aufs Smartphone: Abgedeckte Felder werden erst nach der Maßnahme sichtbar, Phasenwechsel laufen ohne Pause, und die Auswertung entsteht automatisch.</p>
+      <h2>Worum geht es?</h2>
+      <p>Patienten verändern sich in fünf Phasen. Am Ende jeder Phase zählt, was ihr getan habt: Der Patient wird besser, bleibt gleich oder wird schlechter. Jede Maßnahme kostet Zeit, Material ist begrenzt. Das Prinzip stammt von der Dynamischen Patientensimulation (DPS) auf Papierkarten.</p>
     </section>
     <section class="prose">
-      <h2>Drei Arten zu üben</h2>
-      <ol>
-        <li><b>Training auf einem Gerät.</b> Ein Smartphone hält die ganze Lage: Helfer:innen, Patienten, Material, Fahrzeuge und Leitstelle. Tippt einen Patienten an, wählt eine Maßnahme – die App teilt automatisch eine freie, ausreichend qualifizierte Helfer:in ein. Ideal zum Selbstlernen, zur Vorbereitung auf den Sanitätsdienst oder für eine Kleingruppe am Tablet.</li>
-        <li><b>Gruppenübung mit Patientengeräten.</b> Die Übungsleitung erstellt eine Übung und druckt bzw. zeigt QR-Codes. Jedes Gerät (alte Smartphones, Tablets) scannt den Code seines Patienten und liegt dann am Ablageplatz. Die Teilnehmenden arbeiten mit echtem Funk und echten Rollen; die Geräte laufen ohne Netz und wechseln die Phasen zur selben Uhrzeit.</li>
-        <li><b>Auswertung.</b> Nach dem Ende zeigt jedes Patientengerät einen Ergebnis-QR-Code. Die Übungsleitung liest alle ein und bekommt eine Auswertung mit Sichtungsgenauigkeit, zeitkritischen Maßnahmen und Gesprächsimpulsen nach PEARLS.</li>
-      </ol>
+      <h2>Mitmachen</h2>
+      <ol><li>QR-Code am Beamer mit der Handykamera scannen, Vornamen und Trupp eintragen.</li><li>Zu einer Patientenkarte gehen, scannen oder Nummer eintippen.</li><li>Untersuchen, behandeln, sichten, übergeben. Solange deine Uhr läuft, bist du gebunden.</li><li>Unter „Funk“ die Lagemeldung absetzen – sonst kommt keine Verstärkung. Der Funkspruch dauert ${ILS_DUR} Sekunden.</li></ol>
     </section>
     <section class="prose">
-      <h2>Ablauf einer Gruppenübung</h2>
-      <ol>
-        <li>Lernziele festlegen (höchstens drei) und Szenario wählen.</li>
-        <li>Übung in der App erstellen, Start in 5–10 Minuten. QR-Karten drucken oder vom Bildschirm scannen lassen.</li>
-        <li>Patientengeräte verbinden und an die Ablageplätze legen. Einklemmungen z. B. durch die Lage unter einem Stuhl darstellen.</li>
-        <li>Einweisung: Regeln erklären, erster Durchgang als Testspiel.</li>
-        <li>Zweiter Durchgang mit demselben oder einem variierten Szenario (höchstens zwei Stunden).</li>
-        <li>Ergebnisse einlesen und Debriefing nach PEARLS: Reaktion, Beschreibung, Analyse, Zusammenfassung.</li>
-      </ol>
-      <p>Faustregel für kleine Bereitschaftsübungen: eine Übungsleitung und eine Trainer:in bzw. Zeitwache je 4–6 Teilnehmende, optional Beobachter:innen je Abschnitt.</p>
+      <h2>Eine Übung leiten</h2>
+      <ol><li>„Übung leiten“, Szenario wählen, Übung anlegen. Dafür brauchst du den Leitungscode.</li><li>Beamer-Fenster öffnen. Es zeigt den QR-Code zum Mitmachen.</li><li>Patientenkarten nach Ablageplan verteilen. Die Karten druckst du nur einmal.</li><li>Starten. Auf deinem Gerät siehst du, wem es bald schlechter geht und was fehlt. Du kannst unterbrechen, Durchsagen machen, Fahrzeuge schicken oder Patienten nachlegen.</li><li>Beenden und mit dem Beamer nachbesprechen: Zeitraffer, Ergebnis, einzelne Patienten, Gesprächsimpulse nach PEARLS.</li></ol>
+      <p>Bewährt: der erste Durchgang als Testspiel, danach ein zweiter mit demselben Szenario. Je 4 bis 6 Teilnehmende eine Person zur Begleitung.</p>
+    </section>
+    <section class="prose">
+      <h2>Allein trainieren</h2>
+      <p>Du führst alle Helfer:innen selbst. Die App teilt für jede Maßnahme jemanden ein, der frei und ausreichend qualifiziert ist. Das geht auch ohne Internet.</p>
     </section>
     <section class="prose">${rulesHelp()}</section>
     <section class="prose">${mstartHelp()}</section>
