@@ -196,6 +196,9 @@ body:has(.start)::before, .topbar:has(+ .start) { background: #15202b; }
 .hero { display: grid; gap: 10px; }
 .hero h1 { font-size: clamp(2rem, 1.2rem + 3.6vw, 3.5rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.04; }
 .hero p { max-width: 46ch; }
+.zurueck { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 16px; border: 2px solid var(--accent); border-radius: 14px; background: var(--surface); color: var(--ink); text-align: left; }
+.zurueck b, .zurueck .small { display: block; }
+.zurueck svg { flex: none; width: 24px; height: 24px; color: var(--accent); }
 .mitmachen .codein { color: #15202b; border-color: #ffffff; }
 .mitmachen .codein::placeholder { color: #6a7783; }
 .mitmachen-fuss { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
@@ -272,6 +275,8 @@ body:has(.start)::before, .topbar:has(+ .start) { background: #15202b; }
   .buehne-in { grid-template-columns: minmax(0, 1fr) 380px; column-gap: 64px; padding-block: 44px 52px; align-content: center; }
   .buehne-in .hero { align-self: end; }
   .buehne-in .mitmachen { align-self: start; margin-top: 10px; max-width: 460px; }
+  .buehne-in .zurueck { max-width: 460px; }
+  .buehne-in:has(.zurueck) .demo { grid-row: 1 / span 3; }
   .demo { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
   .film { grid-template-columns: 228px minmax(0, 1fr); }
   .start-in { padding-top: 40px; gap: 44px; }

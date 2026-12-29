@@ -20,8 +20,13 @@ export function viewHome() {
     `<${tag} class="hilfe" ${attr}><span class="hilfe-icon">${ic}</span><span class="grow"><b>${titel}</b><span class="muted small">${text}</span></span>${icon.next}</${tag}>`;
   const weg = (view, ic, titel, text, schritte) =>
     `<button class="weg" data-act="go" data-view="${view}"><span class="weg-icon">${ic}</span><strong>${titel}</strong><span class="muted">${text}</span><span class="weg-schritte">${schritte.map((x) => `<span>${x}</span>`).join('')}</span><span class="weg-los">${icon.next}</span></button>`;
+  // Heute noch dabei gewesen: ganz oben zurück in die Übung
+  const [eben] = live.filter((r) => Date.now() - r.at < 12 * 3600e3);
+  const zurueck = eben
+    ? `<button class="zurueck" data-act="reconnect" data-code="${esc(eben.code)}" data-role="${eben.role}"><span class="grow"><b>Zurück zur Übung</b><span class="small">${esc(eben.title || 'Übung')} · Code ${esc(eben.code)} · ${ROLE[eben.role]}</span></span>${icon.next}</button>`
+    : '';
   const laufend = live.length
-    ? `<section class="stack"><h2>Weitermachen</h2><div class="units">${live.map((r) => `<div class="unit"><span class="type">${ROLE[r.role]}</span><div><b>${esc(r.title || 'Übung')}</b><div class="muted small">Code ${esc(r.code)} · ${when(r.at)}</div></div><span class="row nowrap"><button class="btn sm" data-act="reconnect" data-code="${esc(r.code)}" data-role="${r.role}">Öffnen</button><button class="iconbtn" data-act="forget" data-code="${esc(r.code)}" data-role="${r.role}" aria-label="Aus der Liste entfernen">${icon.close}</button></span></div>`).join('')}</div></section>`
+    ? `<section class="stack"><h2>Deine letzten Gruppenübungen</h2><div class="units">${live.map((r) => `<div class="unit"><span class="type">${ROLE[r.role]}</span><div><b>${esc(r.title || 'Übung')}</b><div class="muted small">Code ${esc(r.code)} · ${when(r.at)}</div></div><span class="row nowrap"><button class="btn sm" data-act="reconnect" data-code="${esc(r.code)}" data-role="${r.role}">Öffnen</button><button class="iconbtn" data-act="forget" data-code="${esc(r.code)}" data-role="${r.role}" aria-label="Aus der Liste entfernen">${icon.close}</button></span></div>`).join('')}</div></section>`
     : '';
   const allein = solo.length
     ? `<section class="stack"><h2>Deine letzten Trainings</h2><div class="units">${solo.map((r) => `<div class="unit"><span class="type">Allein</span><div><b>${esc(r.title)}</b><div class="muted small">${when(r.created)}${r.ended ? ' · beendet' : ' · angehalten'}</div></div><span class="row nowrap"><button class="btn sm" data-act="resume" data-id="${esc(r.id)}" data-mode="${esc(r.mode)}">Öffnen</button><button class="iconbtn" data-act="confirm" data-what="del" data-id="${esc(r.id)}" data-mode="${esc(r.mode)}" aria-label="Löschen">${icon.close}</button></span></div>`).join('')}</div></section>`
@@ -31,6 +36,7 @@ export function viewHome() {
     <div class="buehne"><div class="buehne-in">
       <section class="hero"><h1>Patienten, die sich verändern.</h1>
         <p class="muted">Jede Maßnahme kostet Zeit, Material ist knapp. Was ihr tut oder lasst, entscheidet, wie es weitergeht.</p></section>
+      ${zurueck}
       ${
         preview
           ? ''
