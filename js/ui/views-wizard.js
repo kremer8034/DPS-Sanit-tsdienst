@@ -37,6 +37,7 @@ export function viewLeadSetup() {
   return `${topbar({ title: 'Übung anlegen', sub: `Schritt ${f.step} von 4 · ${STEPS[f.step - 1]}`, left: f.step > 1 ? `<button class="iconbtn" data-act="leadStep" data-n="${f.step - 1}" aria-label="Zurück">${icon.back}</button>` : backBtn() })}
   <main class="wrap ${f.step === 3 ? '' : 'narrow'} withbar">
     <ol class="stepper-bar">${STEPS.map((s, i) => `<li class="${i + 1 === f.step ? 'now' : i + 1 < f.step ? 'done' : ''}">${i + 1 < f.step ? `<button type="button" data-act="leadStep" data-n="${i + 1}">${icon.check}<span>${s}</span></button>` : `<span class="n">${i + 1}</span><span>${s}</span>`}</li>`).join('')}</ol>
+    ${f.step === 1 ? `<nav class="werkzeug" aria-label="Für die Übungsleitung"><button class="btn sm" data-act="sheet" data-type="beamer">${icon.screen} Beamer öffnen</button><a class="btn sm" href="${PDF_KARTEN}" target="_blank" rel="noopener">${icon.qr} Karten drucken</a><button class="btn sm" data-act="library">${icon.search} Fallbibliothek</button></nav>` : ''}
     <form class="stack-lg" data-form="leadNext" data-key="lead">${body}
       <div class="startbar"><div class="row nowrap">${f.step > 1 ? `<button type="button" class="btn big" data-act="leadStep" data-n="${f.step - 1}">Zurück</button>` : ''}<button class="btn primary big grow" type="submit" ${S.busy ? 'disabled' : ''}>${f.step < 4 ? `Weiter: ${STEPS[f.step]}` : 'Übung anlegen'}</button></div></div>
     </form>

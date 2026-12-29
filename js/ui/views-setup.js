@@ -1,7 +1,6 @@
 // Startseite, Training einrichten, Live-Übung einrichten, Beitreten.
-import { S, PDF_KARTEN, VIDEO } from './state.js';
+import { S, VIDEO } from './state.js';
 import { esc, icon } from './h.js';
-import { demoHtml } from './demo.js';
 import { topbar, backBtn } from './views-run.js';
 import { SCENARIOS } from '../data/scenarios.js';
 import { LEVELS } from '../data/measures.js';
@@ -16,59 +15,31 @@ export function viewHome() {
   const live = sessions();
   const solo = listExercises().slice(0, 4);
   const preview = window.DPS_PREVIEW;
-  const zeile = (attr, ic, titel, text, tag = 'button') =>
-    `<${tag} class="hilfe" ${attr}><span class="hilfe-icon">${ic}</span><span class="grow"><b>${titel}</b><span class="muted small">${text}</span></span>${icon.next}</${tag}>`;
-  const weg = (view, ic, titel, text, schritte) =>
-    `<button class="weg" data-act="go" data-view="${view}"><span class="weg-icon">${ic}</span><strong>${titel}</strong><span class="muted">${text}</span><span class="weg-schritte">${schritte.map((x) => `<span>${x}</span>`).join('')}</span><span class="weg-los">${icon.next}</span></button>`;
   // Heute noch dabei gewesen: ganz oben zurück in die Übung
   const [eben] = live.filter((r) => Date.now() - r.at < 12 * 3600e3);
-  const zurueck = eben
-    ? `<button class="zurueck" data-act="reconnect" data-code="${esc(eben.code)}" data-role="${eben.role}"><span class="grow"><b>Zurück zur Übung</b><span class="small">${esc(eben.title || 'Übung')} · Code ${esc(eben.code)} · ${ROLE[eben.role]}</span></span>${icon.next}</button>`
-    : '';
-  const laufend = live.length
-    ? `<section class="stack"><h2>Deine letzten Gruppenübungen</h2><div class="units">${live.map((r) => `<div class="unit"><span class="type">${ROLE[r.role]}</span><div><b>${esc(r.title || 'Übung')}</b><div class="muted small">Code ${esc(r.code)} · ${when(r.at)}</div></div><span class="row nowrap"><button class="btn sm" data-act="reconnect" data-code="${esc(r.code)}" data-role="${r.role}">Öffnen</button><button class="iconbtn" data-act="forget" data-code="${esc(r.code)}" data-role="${r.role}" aria-label="Aus der Liste entfernen">${icon.close}</button></span></div>`).join('')}</div></section>`
-    : '';
-  const allein = solo.length
-    ? `<section class="stack"><h2>Deine letzten Trainings</h2><div class="units">${solo.map((r) => `<div class="unit"><span class="type">Allein</span><div><b>${esc(r.title)}</b><div class="muted small">${when(r.created)}${r.ended ? ' · beendet' : ' · angehalten'}</div></div><span class="row nowrap"><button class="btn sm" data-act="resume" data-id="${esc(r.id)}" data-mode="${esc(r.mode)}">Öffnen</button><button class="iconbtn" data-act="confirm" data-what="del" data-id="${esc(r.id)}" data-mode="${esc(r.mode)}" aria-label="Löschen">${icon.close}</button></span></div>`).join('')}</div></section>`
-    : '';
+  const offen = (r) => `<button class="btn sm" data-act="reconnect" data-code="${esc(r.code)}" data-role="${r.role}">Öffnen</button>`;
+  const weg = (view, ic, titel, text) =>
+    `<button class="weg" data-act="go" data-view="${view}"><span class="weg-icon">${ic}</span><span class="grow"><strong>${titel}</strong><span class="muted">${text}</span></span>${icon.next}</button>`;
+  const frueher = [
+    ...live.map((r) => `<div class="unit"><span class="type">${ROLE[r.role]}</span><div><b>${esc(r.title || 'Übung')}</b><div class="muted small">Code ${esc(r.code)} · ${when(r.at)}</div></div><span class="row nowrap">${offen(r)}<button class="iconbtn" data-act="forget" data-code="${esc(r.code)}" data-role="${r.role}" aria-label="Aus der Liste entfernen">${icon.close}</button></span></div>`),
+    ...solo.map((r) => `<div class="unit"><span class="type">Allein</span><div><b>${esc(r.title)}</b><div class="muted small">${when(r.created)}${r.ended ? ' · beendet' : ' · angehalten'}</div></div><span class="row nowrap"><button class="btn sm" data-act="resume" data-id="${esc(r.id)}" data-mode="${esc(r.mode)}">Öffnen</button><button class="iconbtn" data-act="confirm" data-what="del" data-id="${esc(r.id)}" data-mode="${esc(r.mode)}" aria-label="Löschen">${icon.close}</button></span></div>`),
+  ];
   return `${topbar({ title: 'DPS Sanitätsdienst', sub: 'Dynamische Patientensimulation', left: '<img class="logo" src="icons/icon.svg" alt="" width="36" height="36">' })}
-  <main class="start">
-    <div class="buehne"><div class="buehne-in">
-      <section class="hero"><h1>Patienten, die sich verändern.</h1>
-        <p class="muted">Jede Maßnahme kostet Zeit, Material ist knapp. Was ihr tut oder lasst, entscheidet, wie es weitergeht.</p></section>
-      ${zurueck}
-      ${
-        preview
-          ? ''
-          : `<section class="mitmachen stack"><h2>Bei einer Übung mitmachen</h2>
-        <form class="row nowrap" data-form="code"><input id="codein" class="codein" type="text" name="code" maxlength="5" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Code der Übung"><button class="btn primary big" type="submit">Weiter</button></form>
-        <div class="mitmachen-fuss"><p class="muted small">Den Code zeigt die Übungsleitung, meist am Beamer.</p><button class="btn sm" data-act="scan">${icon.qr} QR-Code scannen</button></div></section>`
-      }
-      ${demoHtml()}
-    </div></div>
-    <div class="wrap start-in">
-      ${laufend}
-      <section class="stack"><h2>${preview ? 'Ausprobieren' : 'Oder selbst eine Übung starten'}</h2><div class="wege">
-        ${weg('solo', icon.person, 'Allein trainieren', 'Eine ganze Lage auf diesem Gerät. Geht auch ohne Internet.', ['Lage wählen', 'Versorgen', 'Auswerten'])}
-        ${preview ? '' : weg('lead-setup', icon.people, 'Übung leiten', 'Für die Gruppe. Alle machen mit dem eigenen Handy mit.', ['Anlegen', 'Beamer zeigen', 'Auswerten'])}
-      </div></section>
-      ${allein}
-      <div class="hilfen">
-        <section class="stack"><h2>Zum ersten Mal dabei?</h2>
-          <div class="hilfe-liste">
-          ${preview ? '' : `<a class="film" href="${VIDEO}"><span class="film-bild"><img src="${VIDEO}titelbild.jpg" alt="" width="1280" height="720" loading="lazy"><span class="film-play">${icon.play}</span></span><span class="film-text"><b>Einführungsvideo</b><span class="muted small">4 Minuten: anmelden, versorgen, funken</span></span></a>`}
-          ${zeile('data-act="go" data-view="help"', icon.info, 'Anleitung', 'Ablauf und Regeln zum Nachlesen')}</div></section>
-        ${
-          preview
-            ? ''
-            : `<section class="stack"><h2>Für die Übungsleitung</h2><div class="hilfe-liste">
-          ${zeile(`href="${PDF_KARTEN}" target="_blank" rel="noopener"`, icon.qr, 'Patientenkarten drucken', 'PDF mit den QR-Codes zum Auslegen', 'a')}
-          ${zeile('data-act="sheet" data-type="beamer"', icon.screen, 'Beamer-Ansicht öffnen', 'Beitritts-Code, Übungsuhr und Nachbesprechung')}
-          ${zeile('data-act="library"', icon.search, 'Fallbibliothek', 'Alle Fälle mit Lösungen, nur mit Leitungscode')}</div></section>`
-        }
-      </div>
-      <p class="muted small"><b>Nur für den Dienstgebrauch.</b> Alle Fälle sind Übungsfälle. Vor dem Einsatz von der Ausbildungsleitung bzw. ärztlich prüfen lassen.</p>
-    </div>
+  <main class="wrap start">
+    <h1>Was möchtest du tun?</h1>
+    ${eben ? `<button class="weg zurueck" data-act="reconnect" data-code="${esc(eben.code)}" data-role="${eben.role}"><span class="grow"><strong>Zurück zur Übung</strong><span>${esc(eben.title || 'Übung')} · Code ${esc(eben.code)}</span></span>${icon.next}</button>` : ''}
+    ${
+      preview
+        ? ''
+        : `<section class="weg mitmachen"><span class="weg-icon">${icon.qr}</span><span class="grow"><h2>Mitmachen</h2><span class="muted">Den Code zeigt der Beamer</span></span>
+      <form class="row nowrap" data-form="code"><input id="codein" class="codein" type="text" name="code" maxlength="5" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Code der Übung"><button class="btn primary big" type="submit">Weiter</button></form>
+      <button class="btn block" data-act="scan">Oder QR-Code scannen</button></section>`
+    }
+    ${weg('solo', icon.person, 'Allein trainieren', 'Geht auch ohne Internet')}
+    ${preview ? '' : weg('lead-setup', icon.people, 'Übung leiten', 'Planen, Beamer, Karten')}
+    <div class="neu-hier">${preview ? '' : `<a class="btn" href="${VIDEO}">${icon.play} Video</a>`}<button class="btn" data-act="go" data-view="help">${icon.info} Anleitung</button></div>
+    ${frueher.length ? `<details class="more"><summary>Frühere Übungen (${frueher.length})</summary><div class="units in">${frueher.join('')}</div></details>` : ''}
+    <p class="muted small"><b>Nur für den Dienstgebrauch.</b> Alle Fälle sind Übungsfälle. Vor dem Einsatz von der Ausbildungsleitung bzw. ärztlich prüfen lassen.</p>
   </main>`;
 }
 
