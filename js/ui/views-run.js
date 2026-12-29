@@ -212,7 +212,7 @@ function patientList(ex, sim, visible) {
   return `<div class="plist">${finder}${cards}${hint}</div>`;
 }
 
-const SHORT = { kompression: 'Abdrücken', hlw: 'HLW', o2: 'O₂', aed: 'AED', beatmung: 'Beatmung', mstart: 'mSTaRT', triage: 'Sichtung', transport: 'Übergabe', wundversorgung: 'Wundverband', eigenmed: 'Eigenmedikation', betreuung: 'Betreuung' };
+const SHORT = { erstcheck: '1. Minute', eigenschutz: 'Gefahr beseitigt', hws: 'HWS von Hand', rueckatmung: 'Rückatmung', beinhoch: 'Bein/Arm hoch', beintief: 'Bein/Arm tief', kompression: 'Abdrücken', hlw: 'HLW', o2: 'O₂', aed: 'AED', beatmung: 'Beatmung', mstart: 'mSTaRT', triage: 'Sichtung', transport: 'Übergabe', wundversorgung: 'Wundverband', eigenmed: 'Eigenmedikation', betreuung: 'Betreuung' };
 export const shortName = (m) => SHORT[m] || MEASURE[m]?.name.split(/[ ,]\(|, /)[0] || m;
 
 // ───────────── Patientenkarte ─────────────
@@ -390,13 +390,13 @@ function actSheet(ex, sim, s) {
     const pro = !diag && sim.helpers.some((h) => h.level === 'na') ? MEASURE.na_therapie : null;
     const parts = ABCDE.map((x) => ({ ...x, ms: list.filter((m) => m.abc === x.id) })).filter((x) => x.ms.length || (diag && x.hint));
     return `<div class="sheet-head"><h2>Patient ${s.p} ${diag ? 'untersuchen' : 'behandeln'}</h2>
-        <div class="abc" role="group" aria-label="Schnellauswahl nach ABCDE">${parts.map((x) => `<button data-act="abc" data-f="${x.id}" aria-pressed="${s.f === x.id}"><b>${x.id}</b><span>${x.short}</span></button>`).join('')}</div></div>
+        <div class="abc" role="group" aria-label="Schnellauswahl: 1. Minute und ABCDE">${parts.map((x) => `<button data-act="abc" data-f="${x.id}" aria-label="${x.id}: ${esc(x.name)}" aria-pressed="${s.f === x.id}"><b>${x.id}</b><span>${x.short}</span></button>`).join('')}</div></div>
       ${pro && !s.f ? `<section class="cat"><h3>Notärztin vor Ort</h3><div class="mgrid">${measureBtn(ex, sim, s.p, pro)}</div></section>` : ''}
       ${parts
         .filter((x) => !s.f || s.f === x.id)
         .map((x) => `<section class="cat"><h3><b class="letter">${x.id}</b> ${esc(x.name)}</h3>${diag && x.hint ? `<p class="muted small">${esc(x.hint)}</p>` : ''}<div class="mgrid">${x.ms.map((m) => measureBtn(ex, sim, s.p, m)).join('')}</div></section>`)
         .join('')}
-      ${s.f ? `<button class="btn block" data-act="abc" data-f="">Alle anzeigen</button>` : ''}`;
+      ${s.f ? `<button class="btn block" data-act="abc" data-f="">Alle anzeigen</button>` : '<p class="muted small">Nach E beginnt ihr wieder bei A.</p>'}`;
   }
   if (s.g === 'sicht') {
     const chk = canStart(ex, sim, s.p, 'triage', { me: me() });
@@ -460,6 +460,16 @@ export function mstartHelp() {
     <li>Sonst → <span class="tag sk sk-II">gelb</span></li>
   </ol>
   <p class="muted small">Regionale Vorgaben beachten. Blau (SK IV) vergibt nur die Ärztin oder der Arzt.</p>`;
+}
+
+export function schemeHelp() {
+  return `<h2>So geht ihr am Patienten vor</h2><ol class="prose">
+    <li><b>Lage und Sicherheit.</b> Gibt es eine Gefahr, beseitigt sie zuerst.</li>
+    <li><b>1. Minute mit x.</b> Ansprechen, bedrohliche Blutung sofort stillen, Atmung, Haut, Puls und Rekap-Zeit prüfen. Bei Trauma die HWS von Hand halten und den Trauma-Check machen.</li>
+    <li><b>10 für 10.</b> 10 Sekunden innehalten und die nächsten 10 Minuten planen: Was ist das Hauptproblem, was tun wir, wen brauchen wir? Dann die Rückmeldung über „Funk“.</li>
+    <li><b>ABCDE.</b> Atemweg, Belüftung, Kreislauf, neurologischer Zustand, Umgebung. Ein Problem behandelt ihr, sobald ihr es findet.</li>
+    <li><b>Wieder bei A beginnen.</b> Hat sich etwas verändert? Haben die Maßnahmen gewirkt?</li>
+  </ol>`;
 }
 
 export function rulesHelp() {

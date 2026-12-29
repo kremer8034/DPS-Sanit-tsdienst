@@ -6,6 +6,8 @@ AddDefaultCharset utf-8
 # App-Dateien immer beim Server prüfen, damit Updates sofort ankommen.
 # Offline übernimmt der Service Worker.
 <IfModule mod_headers.c>
+  # Nur für den Dienstgebrauch: nicht in Suchmaschinen aufnehmen
+  Header set X-Robots-Tag "noindex, nofollow, noarchive"
   <FilesMatch "\.(html|js|css|webmanifest)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>

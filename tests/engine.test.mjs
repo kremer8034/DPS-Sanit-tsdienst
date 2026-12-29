@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CASES, CASE } from '../js/data/cases.js';
-import { MEASURE, SK, ITEMS, KITS, DEFAULT_FINDINGS } from '../js/data/measures.js';
+import { MEASURE, ABCDE, SK, ITEMS, KITS, DEFAULT_FINDINGS } from '../js/data/measures.js';
 import { SCENARIOS } from '../js/data/scenarios.js';
 import { simulate, canStart, addEvent, mstartResult, PHASES, canIls, trend } from '../js/engine.js';
 import { createExercise, mixCases, randomSetup } from '../js/exercise.js';
@@ -437,6 +437,33 @@ test('Auswertung je Besatzung: gemeinsam, erste Handlung, wer war wo', () => {
 test('ABCDE: Jede Untersuchung und Behandlung ist genau einem Buchstaben zugeordnet', () => {
   for (const m of Object.values(MEASURE)) {
     if (m.cat === 'sicht' || m.id === 'na_therapie') assert.equal(m.abc, undefined, m.id);
-    else assert.match(m.abc || '', /^[A-E]$/, m.id);
+    else assert.match(m.abc || '', /^[xA-E]$/, m.id);
   }
+});
+
+test('1. Minute: Überblick deckt Trauma-Check auf, Orientierung folgt dem Bewusstsein', () => {
+  assert.equal(ABCDE[0].id, 'x');
+  assert.equal(MEASURE.kompression.abc, 'x');
+  assert.equal(MEASURE.erstcheck.abc, 'x');
+  const ex = createExercise({ mode: 'solo', patients: [{ case: 'T04', arrival: 0 }, { case: 'T02', arrival: 0 }], phaseMin: 5, level: 'san', helpers: 2, kits: ['sanrucksack'], startAt: 0 });
+  ex.events.push({ type: 'm', id: 'a', t: 0, p: 1, m: 'erstcheck', h: [ex.helpers[0].id] }, { type: 'm', id: 'b', t: 0, p: 2, m: 'bewusstsein', h: [ex.helpers[1].id] });
+  const sim = simulate(ex, 61);
+  assert.match(sim.patients[0].revealed.traumacheck.v, /Becken/);
+  assert.equal(sim.patients[0].revealed.orient, undefined);
+  assert.equal(sim.patients[0].findings.orient, 'ja');
+  assert.equal(sim.patients[1].revealed.orient.v, 'nicht prüfbar');
+});
+
+test('Fälle widersprechen sich nicht: Keine gute Regel verlangt eine Maßnahme, die als Fehler gilt', () => {
+  for (const c of CASES) {
+    const harm = (m, s) => c.schaedlich.some((h) => h.m === m && (!h.states || h.states.includes(s)));
+    for (const [sid, st] of Object.entries(c.zustaende))
+      for (const r of (st.rules || []).filter((x) => !x.bad))
+        for (const tok of r.when.filter((x) => !x.startsWith('!')))
+          assert.ok(tok.split('|').some((m) => !harm(m, sid)), `${c.id} ${sid} ${tok}`);
+    for (const k of c.kritisch) assert.ok(k.any.some((m) => !harm(m, c.start)), `${c.id} ${k.label}`);
+  }
+  const praxis = CASES.filter((c) => c.quelle === 'leitfaden');
+  assert.equal(praxis.length, 35);
+  for (const c of praxis) assert.match(c.id, /^(SL|\d|[A-E])-\d$/);
 });

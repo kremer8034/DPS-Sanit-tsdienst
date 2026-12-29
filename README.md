@@ -2,6 +2,8 @@
 
 Eine Web-App für die **Dynamische Patientensimulation** im Sanitätsdienst: <https://dps.alexkremer.click>
 
+**Nur für den Dienstgebrauch** in der Ausbildung. Suchmaschinen sind ausgesperrt (`robots.txt`, `X-Robots-Tag`).
+
 Jeder Patient durchläuft fünf Phasen. Am Ende jeder Phase zählt, welche Maßnahmen erfolgt sind: Der Patient wird besser, bleibt gleich oder wird schlechter. Jede Maßnahme bindet eine Person für eine feste Zeit, Material ist begrenzt, Messwerte erscheinen erst nach der Messung.
 
 ## Zwei Arten zu üben
@@ -21,11 +23,15 @@ Jeder Patient durchläuft fünf Phasen. Am Ende jeder Phase zählt, welche Maßn
 
 Während der Übung nur, was über Funk bekannt ist: Uhr, Durchsagen, Lagemeldungen, Fahrzeuge. Der Zustand der Patienten bleibt bewusst verborgen, denn den Überblick sollen sich die Teilnehmenden selbst erarbeiten. In der Nachbesprechung erscheinen keine Namen.
 
+## Vorgehen am Patienten
+
+Untersuchungen und Maßnahmen folgen dem Ausbildungsschema: Lage und Sicherheit → 1. Minute mit x (bedrohliche Blutung) → 10 für 10 und Rückmeldung → ABCDE → wieder bei A beginnen.
+
 ## Inhalt
 
-28 Fälle (8 rot, 9 gelb, 10 grün, 1 tot), 6 Szenarien, Zufallslagen, 49 Maßnahmen, mSTaRT-Lernhilfe, Patientenkarten und Ablageplan zum Ausdrucken.
+63 Fälle (19 rot, 29 gelb, 14 grün, 1 tot), davon 35 Praxisfälle, 8 Szenarien, Zufallslagen, 60 Maßnahmen, mSTaRT-Lernhilfe, Patientenkarten und Ablageplan zum Ausdrucken.
 
-**Fachlicher Hinweis:** Alle Fälle sind Eigenentwicklungen für die Ausbildung und keine Kopien der geschützten Originalkarten. Sie sind vor dem Einsatz von Ausbildungsleitung oder Arzt zu prüfen. Belegt ist im Originalsystem nur „Blutdruck = 1 Minute“, alle anderen Zeiten sind Richtwerte.
+**Fachlicher Hinweis:** Die 35 Praxisfälle (`js/data/cases-leitfaden.js`) folgen in Situation, Messwerten und erwarteter Versorgung den Fallbeispielen der DRK-Sanitätsausbildung und tragen deren Nummern. Der Text ist eigenständig formuliert, ohne Namen; die Unterlage selbst liegt nicht im Repository. Die übrigen 28 Fälle sind Eigenentwicklungen, abgeglichen mit derselben Unterlage. Zeitlicher Verlauf und Zwischenwerte sind für die App ergänzt. Alle Fälle sind vor dem Einsatz von Ausbildungsleitung oder Arzt zu prüfen. Belegt ist im Originalsystem nur „Blutdruck = 1 Minute“, alle anderen Zeiten sind Richtwerte.
 
 ## Technik
 
@@ -47,7 +53,7 @@ tests/                 npm test
 
 ### Installieren und aktualisieren
 
-`index.html`, `manifest.webmanifest`, `sw.js`, `.htaccess`, `api/`, `css/`, `icons/` und `js/` in das Verzeichnis der Domain legen. Bei jeder Aktualisierung `VERSION` in `sw.js` erhöhen.
+`index.html`, `manifest.webmanifest`, `sw.js`, `.htaccess`, `robots.txt`, `api/`, `css/`, `icons/` und `js/` in das Verzeichnis der Domain legen. Bei jeder Aktualisierung `VERSION` in `sw.js` erhöhen.
 
 Die Datenbank liegt in `dps-data/` im Heimatverzeichnis, also außerhalb des Webverzeichnisses, und bleibt bei Aktualisierungen erhalten. **Leitungscode setzen oder zurücksetzen:** Datei `dps-data/leitungscode.txt` mit dem Code anlegen. Der Server übernimmt ihn beim nächsten Zugriff, speichert nur einen Hash und löscht die Datei.
 
@@ -68,6 +74,7 @@ Eigene Fälle: [docs/FALLFORMAT.md](docs/FALLFORMAT.md).
 
 ## Quellen
 
+- DRK-Lehrunterlage Sanitätsausbildung, Stand 31.05.2023 (fachliche Grundlage; geschützt, nicht enthalten)
 - Praxisleitfaden „Dynamische Patientensimulation (DPS) im Sanitätsdienst“ (DPS nach Pohlheim/Sensen, BBK/AKNZ; digitale dPS des HPI; DRK-Handlungsempfehlungen; PEARLS nach Eppich & Cheng 2015)
 - [hakimarun/dps-app](https://github.com/hakimarun/dps-app) als Ideenquelle für das Zustandsmodell; Inhalte wurden nicht übernommen
 

@@ -1,6 +1,6 @@
 // Offline-Betrieb: App-Dateien werden beim ersten Aufruf zwischengespeichert.
 // Bei jeder Änderung an den Dateien VERSION erhöhen.
-const VERSION = 'dps-v5';
+const VERSION = 'dps-v6';
 const FILES = [
   './',
   'index.html',
@@ -19,6 +19,7 @@ const FILES = [
   'js/plan.js',
   'js/sound.js',
   'js/store.js',
+  'js/data/cases-leitfaden.js',
   'js/data/cases.js',
   'js/data/measures.js',
   'js/data/scenarios.js',

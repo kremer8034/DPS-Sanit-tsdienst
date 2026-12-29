@@ -1,6 +1,6 @@
 # Fallformat
 
-Ein Fall ist ein Objekt in `js/data/cases.js`. Beispiel (gekürzt):
+Ein Fall ist ein Objekt in `js/data/cases.js`. Die Praxisfälle nach der Ausbildungsunterlage stehen im selben Format in `js/data/cases-leitfaden.js`; ihre `id` ist die Nummer der Vorlage (`B-3`), und sie bekommen automatisch `quelle: 'leitfaden'`. Beispiel (gekürzt):
 
 ```js
 {
@@ -48,7 +48,7 @@ Eine Regel mit `bad: true` bildet einen Fehler ab, etwa eine schädliche Maßnah
 
 ## Befunde
 
-Erlaubte Schlüssel stehen in `DEFAULT_FINDINGS` in `js/data/measures.js`. Für die Vorsichtung zählen `gehfaehig`, `blutungStark`, `af`, `radialis` und `befehle`. Die hinterlegte `sk` jedes Zustands muss zum mSTaRT-Ergebnis dieser Befunde passen; das prüft `npm test`. Ein Zustand mit `dead: true` übernimmt automatisch die Befunde für „tot“.
+Erlaubte Schlüssel stehen in `DEFAULT_FINDINGS` in `js/data/measures.js`. Für die Vorsichtung zählen `gehfaehig`, `blutungStark`, `af`, `radialis` und `befehle`. Die hinterlegte `sk` jedes Zustands muss zum mSTaRT-Ergebnis dieser Befunde passen; das prüft `npm test`. `traumacheck` ist das Ergebnis des Trauma-Checks in der 1. Minute (Bauch, Becken, Oberschenkel), `bodycheck` das der Ganzkörperuntersuchung. `orient` (vierfach orientiert) ergibt sich ohne Angabe aus `avpu` und `gcs`. Intern heißen die Bewusstseinsstufen `A`, `V`, `P`, `U`; angezeigt werden sie als WASB. Ein Zustand mit `dead: true` übernimmt automatisch die Befunde für „tot“.
 
 `befund` in einem Zustand enthält nur die Abweichungen vom **Ausgangsbefund**, nicht vom vorherigen Zustand.
 

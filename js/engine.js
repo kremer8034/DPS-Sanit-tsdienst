@@ -196,6 +196,8 @@ function simPatient(ex, pat, list, sets, T) {
     for (const [tok, vis] of Object.entries(st.sofort || {})) {
       if (tok.split('|').some((m) => isDone(m, x))) Object.assign(f, vis);
     }
+    if (f.avpu !== 'A') f.orient = 'nicht prüfbar';
+    else f.orient ??= f.gcs === 15 ? 'ja' : 'nein, nicht vollständig';
     return f;
   };
 

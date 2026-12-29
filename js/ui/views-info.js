@@ -1,7 +1,7 @@
 // Fallbibliothek und Anleitung.
 import { S } from './state.js';
 import { esc, fmtDur, skTag, icon } from './h.js';
-import { topbar, mstartHelp, rulesHelp } from './views-run.js';
+import { topbar, mstartHelp, rulesHelp, schemeHelp } from './views-run.js';
 import { ILS_DUR } from '../engine.js';
 import { CASES, CASE } from '../data/cases.js';
 import { MEASURES, MEASURE, CATEGORIES, LEVELS, FINDING, formatFinding, DEFAULT_FINDINGS } from '../data/measures.js';
@@ -10,21 +10,23 @@ import { missingText } from '../evaluate.js';
 const back = `<button class="iconbtn" data-act="home" aria-label="Zurück">${icon.back}</button>`;
 
 export function viewLibrary() {
-  const f = S.form.lib || { sk: 'alle', kontext: 'alle' };
-  const list = CASES.filter((c) => (f.sk === 'alle' || c.sk === f.sk) && (f.kontext === 'alle' || c.kontext.includes(f.kontext)));
+  const f = S.form.lib || { sk: 'alle', kontext: 'alle', quelle: 'alle' };
+  const list = CASES.filter((c) => (f.sk === 'alle' || c.sk === f.sk) && (f.kontext === 'alle' || c.kontext.includes(f.kontext)) && (f.quelle === 'alle' || (f.quelle === 'leitfaden') === (c.quelle === 'leitfaden')));
   const seg = (name, opts, v) =>
     `<div class="seg">${opts.map(([k, l]) => `<label><input type="radio" name="${name}" value="${k}" data-change="lib" ${v === k ? 'checked' : ''}><span>${esc(l)}</span></label>`).join('')}</div>`;
-  return `${topbar({ title: 'Fallbibliothek', sub: `${CASES.length} Fälle`, left: back })}
+  return `${topbar({ title: 'Fallbibliothek', sub: list.length === CASES.length ? `${CASES.length} Fälle` : `${list.length} von ${CASES.length} Fällen`, left: back })}
   <main class="wrap stack-lg">
     <div class="banner"><b>Enthält Lösungen.</b> Diagnosen, Soll-Sichtung und Verläufe nicht vor der Übung den Teilnehmenden zeigen.</div>
     <div class="stack">${seg('sk', [['alle', 'Alle'], ['I', 'Rot'], ['II', 'Gelb'], ['III', 'Grün'], ['ex', 'Tot']], f.sk)}
-      ${seg('kontext', [['alle', 'Alle Lagen'], ['manv', 'MANV'], ['sandienst', 'Sanitätsdienst']], f.kontext)}</div>
+      ${seg('kontext', [['alle', 'Alle Lagen'], ['manv', 'MANV'], ['sandienst', 'Sanitätsdienst']], f.kontext)}
+      ${seg('quelle', [['alle', 'Alle Fälle'], ['leitfaden', 'Praxisfälle'], ['eigen', 'Eigene']], f.quelle)}
+      <p class="muted small">Praxisfälle folgen den Fallbeispielen der Sanitätsausbildung und tragen dieselbe Nummer (z. B. B-3).</p></div>
     <div class="plist">${list
       .map(
         (c) => `<button class="pcard sk sk-${c.sk}" data-act="libCase" data-id="${c.id}"><span class="stripe"></span><span class="body">
         <span class="spread"><span class="no">${esc(c.id)} · ${esc(c.titel)}</span>${skTag(c.sk)}</span>
         <span class="bild">${esc(c.befund.bild)}</span>
-        <span class="muted small">${esc(c.kategorie)} · ${c.kontext.map((k) => (k === 'manv' ? 'MANV' : 'Sanitätsdienst')).join(', ')} · ${Object.keys(c.zustaende).length} Zustände</span></span></button>`,
+        <span class="muted small">${esc(c.kategorie)} · ${c.kontext.map((k) => (k === 'manv' ? 'MANV' : 'Sanitätsdienst')).join(', ')}${c.quelle === 'leitfaden' ? ' · Praxisfall' : ''}</span></span></button>`,
       )
       .join('')}</div>
   </main>`;
@@ -35,7 +37,7 @@ export function caseDetailHtml(id) {
   const base = { ...DEFAULT_FINDINGS, ...c.befund };
   const fl = (b) =>
     Object.entries(b)
-      .filter(([k]) => FINDING[k])
+      .filter(([k, v]) => FINDING[k] && (k !== 'orient' || v))
       .map(([k, v]) => `${esc(FINDING[k].label)}: ${esc(formatFinding(k, v))}`)
       .join(' · ');
   const states = Object.entries(c.zustaende)
@@ -48,7 +50,7 @@ export function caseDetailHtml(id) {
     })
     .join('');
   return `<h2>${esc(c.id)} · ${esc(c.titel)}</h2>
-    <div class="row">${skTag(c.sk)}<span class="tag plain">${esc(c.kategorie)}</span></div>
+    <div class="row">${skTag(c.sk)}<span class="tag plain">${esc(c.kategorie)}</span>${c.quelle === 'leitfaden' ? `<span class="tag plain">Praxisfall ${esc(c.id)}</span>` : ''}</div>
     <p><b>Lagebild:</b> ${esc(c.befund.bild)}</p>
     ${c.befund.aeusserung ? `<p class="speech">„${esc(c.befund.aeusserung)}“</p>` : ''}
     <p class="small"><b>Lernziel:</b> ${esc(c.lernziel)}</p>
@@ -75,7 +77,7 @@ export function viewHelp() {
     </section>
     <section class="prose">
       <h2>Mitmachen</h2>
-      <ol><li>QR-Code am Beamer mit der Handykamera scannen, Vornamen und Qualifikation eintragen. Dein Fahrzeug teilt dir die Leitung zu, oder du wählst es selbst.</li><li>Warten, bis dein Fahrzeug eintrifft. Den Funk hörst du schon mit.</li><li>Zu einer Patientenkarte gehen, scannen oder Nummer eintippen.</li><li>Untersuchen, behandeln, sichten, übergeben. Untersuchungen und Maßnahmen sind nach ABCDE geordnet; ein Tipp auf den Buchstaben zeigt nur diesen Bereich. Solange deine Uhr läuft, bist du gebunden.</li><li>Unter „Funk“ die Lagemeldung absetzen – sonst kommt keine Verstärkung. Der Funkspruch dauert ${ILS_DUR} Sekunden.</li></ol>
+      <ol><li>QR-Code am Beamer mit der Handykamera scannen, Vornamen und Qualifikation eintragen. Dein Fahrzeug teilt dir die Leitung zu, oder du wählst es selbst.</li><li>Warten, bis dein Fahrzeug eintrifft. Den Funk hörst du schon mit.</li><li>Zu einer Patientenkarte gehen, scannen oder Nummer eintippen.</li><li>Untersuchen, behandeln, sichten, übergeben. Untersuchungen und Maßnahmen sind nach 1. Minute und ABCDE geordnet; ein Tipp auf den Buchstaben zeigt nur diesen Bereich. Solange deine Uhr läuft, bist du gebunden.</li><li>Unter „Funk“ die Lagemeldung absetzen – sonst kommt keine Verstärkung. Der Funkspruch dauert ${ILS_DUR} Sekunden.</li></ol>
     </section>
     <section class="prose">
       <h2>Eine Übung leiten</h2>
@@ -86,6 +88,7 @@ export function viewHelp() {
       <h2>Allein trainieren</h2>
       <p>Du führst alle Helfer:innen selbst. Die App teilt für jede Maßnahme jemanden ein, der frei und ausreichend qualifiziert ist. Das geht auch ohne Internet.</p>
     </section>
+    <section class="prose">${schemeHelp()}</section>
     <section class="prose">${rulesHelp()}</section>
     <section class="prose">${mstartHelp()}</section>
     <section class="stack">
@@ -95,7 +98,8 @@ export function viewHelp() {
     </section>
     <section class="prose">
       <h2>Fachlicher Hinweis</h2>
-      <p>Die Fälle sind Eigenentwicklungen für die Ausbildung. Sie ersetzen keine Leitlinie und sind vor dem Einsatz von Praxisanleitung, Ausbildungsleitung oder ärztlich zu prüfen. Die App trainiert Entscheidungen unter Zeitdruck, nicht die Handgriffe – Verbände, Lagerung und Immobilisation gehören weiter in die praktische Ausbildung.</p>
+      <p><b>Nur für den Dienstgebrauch</b> in der Ausbildung.</p>
+      <p>Die Praxisfälle folgen in Situation, Messwerten und Versorgung den Fallbeispielen der DRK-Sanitätsausbildung (Stand 5/2023); die übrigen Fälle sind Eigenentwicklungen. Zeitlicher Verlauf und Zwischenwerte sind für die App ergänzt. Die Fälle ersetzen keine Leitlinie und sind vor dem Einsatz von Praxisanleitung, Ausbildungsleitung oder ärztlich zu prüfen. Die App trainiert Entscheidungen unter Zeitdruck, nicht die Handgriffe – Verbände, Lagerung und Immobilisation gehören weiter in die praktische Ausbildung.</p>
     </section>
   </main>`;
 }

@@ -1,4 +1,5 @@
-// Fallbibliothek.
+// Fallbibliothek: eigene Fälle; die Praxisfälle nach der Ausbildungsunterlage stehen in cases-leitfaden.js.
+// Nur für den Dienstgebrauch.
 //
 // Jeder Fall ist ein kleiner Zustandsgraph. Am Ende jeder Phase prüft die Engine
 // die Regeln des aktuellen Zustands der Reihe nach; die erste erfüllte Regel
@@ -17,8 +18,9 @@
 // kritisch     zeitkritische Maßnahmen für die Auswertung (within = Sekunden ab Auffinden, phase = bis Ende Phase n)
 // schaedlich   Maßnahmen, die in der Auswertung als Fehler markiert werden
 //
-// Alle Fälle sind Eigenentwicklungen für Ausbildungszwecke. Vor dem Einsatz von
-// der Ausbildungsleitung bzw. ärztlich prüfen lassen und an örtliche Vorgaben anpassen.
+// Die Fälle in dieser Datei sind Eigenentwicklungen, abgeglichen mit der DRK-Sanitätsausbildung
+// (Stand 5/2023). Vor dem Einsatz von der Ausbildungsleitung bzw. ärztlich prüfen lassen.
+import { LEITFADEN_CASES } from './cases-leitfaden.js';
 
 export const CASES = [
   // ───────────── SK I ─────────────
@@ -28,7 +30,7 @@ export const CASES = [
     kategorie: 'Trauma',
     sk: 'I',
     kontext: ['manv', 'sandienst'],
-    lernziel: 'Lebensbedrohliche Blutung sofort stillen (mSTaRT: spritzende Blutung → rot, Blutstillung vor allem anderen).',
+    lernziel: 'Lebensbedrohliche Blutung sofort stillen (x vor ABCDE, mSTaRT → rot): aufpressen und Druckverband. Tourniquet, wenn das nicht reicht oder Personal fehlt.',
     hinweis: 'Ohne Blutstillung bis Ende Phase 1 dekompensiert der Schock, ohne Blutstillung bis Ende Phase 2 verstirbt der Patient. Abdrücken zählt, solange es läuft.',
     befund: {
       bild: 'Mann, ca. 35 Jahre, liegt am Boden. Tiefe Schnittwunde am rechten Unterschenkel, hellrotes Blut spritzt pulsierend, große Blutlache.',
@@ -44,7 +46,7 @@ export const CASES = [
       haut: 'blass, kaltschweißig',
       schmerz: 8,
       bodycheck: 'Tiefe Schnittwunde rechter Unterschenkel mit spritzender Blutung, sonst keine Verletzungen.',
-      anamnese: 'S: Schmerzen, Angst · A: Penicillin · M: keine · P: gesund · L: Mittagessen vor 2 h · E: von zersplitterter Glasscheibe getroffen · R: keine',
+      anamnese: 'S: Schmerzen, Angst · A: Penicillin · M: keine · P: gesund · L: Mittagessen vor 2 h · E: von zersplitterter Glasscheibe getroffen',
     },
     start: 'a',
     zustaende: {
@@ -99,8 +101,8 @@ export const CASES = [
     kategorie: 'Trauma',
     sk: 'I',
     kontext: ['manv', 'sandienst'],
-    lernziel: 'Bewusstlose Person mit Atmung: Atemweg sichern (Seitenlage), Sauerstoff, Transportpriorität.',
-    hinweis: 'Ohne gesicherten Atemweg aspiriert die Patientin in Phase 1. Auch gut versorgt verschlechtert sie sich durch die Hirnblutung, wenn sie nicht bis Ende Phase 2 abtransportiert ist.',
+    lernziel: 'Bewusstlos mit Atmung nach Trauma: Atemweg sichern, Absaugen bereithalten, Sauerstoff, Transportpriorität.',
+    hinweis: 'Ohne gesicherten Atemweg aspiriert die Patientin in Phase 1. Auch gut versorgt verschlechtert sie sich durch die Hirnblutung, wenn sie nicht bis Ende Phase 2 abtransportiert ist. Bei mehreren Patienten Seitenlage; bei einer einzelnen Patientin reicht auch „HWS von Hand halten“, wenn jemand lückenlos die Atmung überwacht.',
     befund: {
       bild: 'Frau, ca. 55 Jahre, liegt auf dem Rücken, reagiert nicht auf Ansprache. Schnarchende Atemgeräusche, Blut am Hinterkopf.',
       aeusserung: '(keine Antwort)',
@@ -119,11 +121,11 @@ export const CASES = [
     },
     start: 'a',
     zustaende: {
-      a: { sofort: { ssl: { bild: 'Frau, ca. 55 Jahre, bewusstlos in stabiler Seitenlage, Blut am Hinterkopf. Die Atmung ist frei.', atmung: 'gleichmäßig, leise' }, 'guedel|atemwege': { atmung: 'gleichmäßig, leise' } }, sk: 'I', rules: [{ when: ['ssl|guedel|atemwege'], then: 'b_frei' }], else: 'b_aspiration' },
+      a: { sofort: { ssl: { bild: 'Frau, ca. 55 Jahre, bewusstlos in stabiler Seitenlage, Blut am Hinterkopf. Die Atmung ist frei.', atmung: 'gleichmäßig, leise' }, 'guedel|atemwege': { atmung: 'gleichmäßig, leise' } }, sk: 'I', rules: [{ when: ['ssl|hws|guedel|atemwege'], then: 'b_frei' }], else: 'b_aspiration' },
       b_frei: {
         sk: 'I',
         befund: { atmung: 'gleichmäßig, leise', af: 12, spo2: 92 },
-        rules: [{ when: ['o2', 'ssl|guedel'], then: 'c_stabil' }, { when: ['ssl|guedel'], then: 'c_hypox' }],
+        rules: [{ when: ['o2', 'ssl|hws|guedel'], then: 'c_stabil' }, { when: ['ssl|hws|guedel'], then: 'c_hypox' }],
         else: 'b_aspiration',
       },
       b_aspiration: {
@@ -136,7 +138,7 @@ export const CASES = [
       c_hypox: {
         sk: 'I',
         befund: { atmung: 'flach, unregelmäßig', af: 10, spo2: 88, puls: 54, gcs: 6 },
-        rules: [{ when: ['o2', 'ssl|guedel'], then: 'd_druck' }],
+        rules: [{ when: ['o2', 'ssl|hws|guedel'], then: 'd_druck' }],
         else: 'tot',
       },
       c_stabil: {
@@ -152,7 +154,7 @@ export const CASES = [
     },
     effekte: {},
     kritisch: [
-      { any: ['ssl', 'guedel', 'atemwege'], within: 120, label: 'Atemweg sichern' },
+      { any: ['ssl', 'hws', 'guedel', 'atemwege'], within: 120, label: 'Atemweg sichern' },
       { any: ['transport'], phase: 2, label: 'Transport mit Priorität' },
     ],
     schaedlich: [
@@ -168,7 +170,7 @@ export const CASES = [
     kategorie: 'Trauma',
     sk: 'I',
     kontext: ['manv'],
-    lernziel: 'Atemnot nach Thoraxtrauma erkennen (AF > 30 → rot), Sauerstoff und Oberkörperhochlagerung, früh Notarzt bzw. Transport.',
+    lernziel: 'Atemnot nach Thoraxtrauma erkennen (AF > 30 → rot), Sauerstoff, Oberkörper hoch oder auf die verletzte Seite, früh Notarzt bzw. Transport.',
     hinweis: 'Entwickelt einen Spannungspneumothorax. Sanitätsdienstlich nur zu verzögern; ohne Notarzt oder Abtransport bis Ende Phase 2 wird es lebensbedrohlich.',
     befund: {
       bild: 'Mann, ca. 45 Jahre, sitzt angelehnt, hält sich die rechte Brustseite und atmet schnell und flach.',
@@ -183,11 +185,11 @@ export const CASES = [
       schmerz: 8,
       bodycheck: 'Prellmarke rechter Brustkorb (Lenkrad), Knistern beim Abtasten, Bauch weich.',
       auskultation: 'rechts abgeschwächt',
-      anamnese: 'S: Atemnot, Brustschmerz · A: keine · M: keine · P: Raucher · L: Frühstück · E: Aufprall auf Lenkrad · R: keine',
+      anamnese: 'S: Atemnot, Brustschmerz · A: keine · M: keine · P: Raucher · L: Frühstück · E: Aufprall auf Lenkrad',
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'I', rules: [{ when: ['o2', 'okh'], then: 'b_o2' }, { when: ['o2|okh'], then: 'b_teil' }], else: 'b_schlechter' },
+      a: { sk: 'I', rules: [{ when: ['o2', 'okh|seite'], then: 'b_o2' }, { when: ['o2|okh|seite'], then: 'b_teil' }], else: 'b_schlechter' },
       b_o2: {
         sk: 'II',
         befund: { aeusserung: 'Geht … ein bisschen besser …', af: 28, spo2: 93, puls: 112 },
@@ -224,9 +226,10 @@ export const CASES = [
     effekte: {},
     kritisch: [
       { any: ['o2'], within: 300, label: 'Sauerstoffgabe' },
+      { any: ['okh', 'seite'], phase: 1, label: 'Oberkörper hoch oder auf die verletzte Seite' },
       { any: ['transport', 'na_therapie'], phase: 2, label: 'Notarzt oder Transport' },
     ],
-    schaedlich: [{ m: 'schocklage', hint: 'Bei Atemnot Oberkörper hoch, nicht flach lagern.' }],
+    schaedlich: [{ m: 'schocklage', hint: 'Bei Atemnot Oberkörper hoch, nicht flach lagern.' }, { m: 'stifneck', hint: 'Bei Brustkorbverletzung in der Regel kein HWS-Stützkragen, er belastet die Atmung.' }],
   },
 
   {
@@ -235,7 +238,7 @@ export const CASES = [
     kategorie: 'Trauma',
     sk: 'I',
     kontext: ['manv'],
-    lernziel: 'Schock ohne sichtbare Blutung erkennen (Radialispuls nicht tastbar → rot), Beckenschlinge, Wärmeerhalt, Transport.',
+    lernziel: 'Schock ohne sichtbare Blutung erkennen (Radialispuls nicht tastbar → rot), Beckenschlinge, Sauerstoff, Wärmeerhalt, Transport.',
     hinweis: 'Becken nicht auf Stabilität prüfen. Beckenschlinge und Wärmeerhalt in Phase 1 verlangsamen den Verlauf; ohne Transport verschlechtert sie sich dennoch.',
     befund: {
       bild: 'Frau, ca. 60 Jahre, liegt auf dem Rücken zwischen umgestürzten Bänken, blass, stöhnt.',
@@ -243,20 +246,22 @@ export const CASES = [
       gehfaehig: false,
       atmung: 'schnell',
       af: 26,
-      spo2: 95,
+      spo2: 92,
       puls: 132,
       radialis: false,
       rekap: 3,
       rr: '80/50',
       haut: 'blass, kaltschweißig',
       schmerz: 9,
+      traumacheck: 'Becken stark schmerzhaft (nicht belasten!), Unterbauch gespannt. Oberschenkel unauffällig.',
       bodycheck: 'Starke Schmerzen in Becken und Leisten beidseits, Prellmarken am Unterbauch. Becken nicht auf Stabilität prüfen!',
-      anamnese: 'S: Beckenschmerz · A: keine · M: Blutdrucktabletten · P: Bluthochdruck · L: Kaffee und Kuchen · E: von der Tribüne gestürzt · R: keine',
+      anamnese: 'S: Beckenschmerz · A: keine · M: Blutdrucktabletten · P: Bluthochdruck · L: Kaffee und Kuchen · E: von der Tribüne gestürzt',
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'I', rules: [{ when: ['beckenschlinge', 'waerme'], then: 'b_stabilisiert' }, { when: ['beckenschlinge|waerme'], then: 'b_teil' }], else: 'b_schlechter' },
+      a: { sofort: { o2: { spo2: 96 } }, sk: 'I', rules: [{ when: ['beckenschlinge', 'waerme'], then: 'b_stabilisiert' }, { when: ['beckenschlinge|waerme'], then: 'b_teil' }], else: 'b_schlechter' },
       b_stabilisiert: {
+        sofort: { o2: { spo2: 96 } },
         sk: 'II',
         befund: { aeusserung: 'Bitte … mir ist so schlecht.', af: 24, puls: 118, radialis: true, rr: '95/60', haut: 'blass, warm' },
         rules: [{ when: ['vakuum'], then: 'c_langsam_vakuum' }],
@@ -279,7 +284,7 @@ export const CASES = [
       d_dekomp: {
         sk: 'I',
         befund: { bild: 'Frau, ca. 60, liegt apathisch, reagiert verlangsamt.', aeusserung: '(murmelt unverständlich)', af: 32, puls: 146, radialis: false, rr: '65/40', avpu: 'V', gcs: 11, befehle: false, haut: 'grau, kalt' },
-        rules: [{ when: ['beckenschlinge', 'waerme', 'schocklage|o2'], then: 'd_dekomp' }],
+        rules: [{ when: ['beckenschlinge', 'waerme', 'o2'], then: 'd_dekomp' }],
         else: 'tot',
       },
       tot: { dead: true, sk: 'ex', befund: { bild: 'Frau, ca. 60, liegt regungslos zwischen den Bänken.' } },
@@ -287,10 +292,11 @@ export const CASES = [
     effekte: {},
     kritisch: [
       { any: ['beckenschlinge'], phase: 1, label: 'Beckenschlinge' },
+      { any: ['o2'], phase: 1, label: 'Sauerstoff (SpO₂ 92 %)' },
       { any: ['waerme'], phase: 1, label: 'Wärmeerhalt' },
       { any: ['transport'], phase: 2, label: 'Transport mit Priorität' },
     ],
-    schaedlich: [],
+    schaedlich: [{ m: 'schocklage', hint: 'Bei Beckenverletzung die Beine nicht anheben. Schocklage nur als Schräglage der ganzen Trage.' }],
   },
 
   {
@@ -315,7 +321,7 @@ export const CASES = [
       haut: 'Brust, beide Arme und Gesicht gerötet mit Blasen, teils weißlich',
       bodycheck: 'Verbrennung 2.–3. Grades, ca. 25 % Körperoberfläche (Brust, beide Arme, Gesicht). Versengte Nasenhaare, Ruß im Mund.',
       auskultation: 'leises Giemen beidseits',
-      anamnese: 'S: Schmerzen, Heiserkeit · A: keine · M: keine · P: gesund · L: Bier · E: Wasser in heißes Fett gegossen · R: keine',
+      anamnese: 'S: Schmerzen, Heiserkeit · A: keine · M: keine · P: gesund · L: Bier · E: Wasser in heißes Fett gegossen',
     },
     start: 'a',
     zustaende: {
@@ -384,7 +390,7 @@ export const CASES = [
       haut: 'Quaddeln am ganzen Körper, Gesicht geschwollen',
       auskultation: 'Giemen beidseits',
       bodycheck: 'Einstichstelle am rechten Unterarm, Quaddeln am ganzen Körper.',
-      anamnese: 'S: Atemnot, Juckreiz · A: Wespengift (Notfallset mit Adrenalin-Autoinjektor in der Handtasche) · M: Antihistaminikum bei Bedarf · P: Asthma · L: Bratwurst vor 1 h · E: Stich vor 5 min · R: Allergie bekannt',
+      anamnese: 'S: Atemnot, Juckreiz · A: Wespengift (Notfallset mit Adrenalin-Autoinjektor in der Handtasche) · M: Antihistaminikum bei Bedarf · P: Asthma · L: Bratwurst vor 1 h · E: Stich vor 5 min',
     },
     start: 'a',
     zustaende: {
@@ -431,7 +437,7 @@ export const CASES = [
     kategorie: 'Internistisch',
     sk: 'I',
     kontext: ['sandienst', 'manv'],
-    lernziel: 'Postiktale Phase: Atemweg sichern, BZ messen, vor Verletzung schützen; erholt sich mit guter Versorgung.',
+    lernziel: 'Nach dem Anfall: Seitenlage, Absaugen bereithalten, BZ messen, vor Auskühlung schützen. Während eines Anfalls nicht festhalten, nur vor Verletzung schützen.',
     hinweis: 'Befolgt anfangs keine Aufforderungen → rot. Mit stabiler Seitenlage wird er wach (Übertriage ist hier in Ordnung). Ohne Seitenlage zweiter Anfall in Phase 3.',
     befund: {
       bild: 'Mann, ca. 35 Jahre, liegt auf dem Boden. Hat laut Zeugen eben etwa zwei Minuten gekrampft. Schaum vor dem Mund, eingenässt, schläfrig.',
@@ -456,8 +462,8 @@ export const CASES = [
       b_gleich: { sofort: { ssl: { bild: 'Mann, ca. 35 Jahre, liegt schläfrig in stabiler Seitenlage, eingenässt.' } }, sk: 'I', befund: { af: 20, spo2: 92, puls: 108 }, rules: [{ when: ['ssl'], then: 'b_besser' }], else: 'c_anfall' },
       c_anfall: {
         sk: 'I',
-        befund: { bild: 'Mann, ca. 35, krampft erneut, Arme und Beine zucken rhythmisch.', aeusserung: '', atmung: 'kaum Atmung während des Krampfes', af: 8, spo2: 80, puls: 130, avpu: 'U', gcs: 3 },
-        rules: [{ when: ['ssl', 'o2'], then: 'b_gleich' }, { when: ['na_therapie'], then: 'b_gleich' }],
+        befund: { bild: 'Mann, ca. 35, hat gerade erneut gekrampft, liegt schlaff auf dem Rücken, Lippen bläulich.', aeusserung: '', atmung: 'röchelnd', af: 8, spo2: 80, puls: 130, avpu: 'U', gcs: 3 },
+        rules: [{ when: ['ssl'], then: 'b_gleich' }, { when: ['na_therapie'], then: 'b_gleich' }],
         else: 'd_status',
       },
       d_status: {
@@ -469,7 +475,7 @@ export const CASES = [
     effekte: {},
     kritisch: [
       { any: ['ssl'], phase: 1, label: 'Stabile Seitenlage' },
-      { any: ['bz'], phase: 2, label: 'BZ-Messung' },
+      { any: ['bz'], phase: 2, label: 'BZ-Messung (wenn ausgebildet)' },
     ],
     schaedlich: [{ m: 'glukose', hint: 'Keine orale Gabe bei getrübtem Bewusstsein.' }],
   },
@@ -529,7 +535,7 @@ export const CASES = [
     kategorie: 'Trauma',
     sk: 'II',
     kontext: ['manv', 'sandienst'],
-    lernziel: 'Offene Fraktur steril abdecken und ruhigstellen; Schockzeichen im Verlauf beachten.',
+    lernziel: 'Offene Fraktur druckfrei steril abdecken und ruhigstellen; Schockzeichen im Verlauf beachten. Keine Schocklage bei Beinfraktur.',
     hinweis: 'Ohne Wundversorgung und Schienung entwickelt sich ein Volumenmangelschock (ab Phase 3 rot).',
     befund: {
       bild: 'Frau, ca. 20 Jahre, liegt am Boden. Linker Unterschenkel fehlgestellt, Knochenfragment durchspießt die Haut, mäßige Blutung.',
@@ -541,7 +547,7 @@ export const CASES = [
       schmerz: 9,
       haut: 'blass',
       bodycheck: 'Offene Fraktur linker Unterschenkel, Durchblutung, Motorik und Sensibilität am Fuß erhalten.',
-      anamnese: 'S: Schmerzen · A: keine · M: Pille · P: gesund · L: Pommes vor 1 h · E: von umstürzender Bank getroffen · R: keine',
+      anamnese: 'S: Schmerzen · A: keine · M: Pille · P: gesund · L: Pommes vor 1 h · E: von umstürzender Bank getroffen',
     },
     start: 'a',
     zustaende: {
@@ -558,18 +564,18 @@ export const CASES = [
       },
       c_schock: {
         sk: 'II',
-        befund: { aeusserung: 'Mir ist so kalt und schlecht …', af: 26, puls: 128, rr: '95/60', rekap: 3, haut: 'blass, kaltschweißig' },
-        rules: [{ when: ['wundversorgung|druckverband', 'waerme', 'schocklage'], then: 'b_teil' }],
+        befund: { aeusserung: 'Mir ist so kalt und schlecht …', af: 26, spo2: 93, puls: 128, rr: '95/60', rekap: 3, haut: 'blass, kaltschweißig' },
+        rules: [{ when: ['wundversorgung|druckverband', 'waerme', 'o2|flachlage'], then: 'b_teil' }],
         else: 'd_schock',
       },
-      d_schock: { sk: 'I', befund: { aeusserung: '(antwortet verlangsamt)', af: 28, puls: 138, radialis: false, rr: '80/50', rekap: 4, gcs: 14, haut: 'grau-blass, kaltschweißig' } },
+      d_schock: { sk: 'I', befund: { aeusserung: '(antwortet verlangsamt)', af: 28, spo2: 90, puls: 138, radialis: false, rr: '80/50', rekap: 4, gcs: 14, haut: 'grau-blass, kaltschweißig' } },
     },
     effekte: {},
     kritisch: [
       { any: ['wundversorgung', 'druckverband'], phase: 1, label: 'Wunde steril abdecken' },
       { any: ['schiene', 'vakuum'], phase: 2, label: 'Ruhigstellung' },
     ],
-    schaedlich: [],
+    schaedlich: [{ m: 'schocklage', hint: 'Bei Beinfraktur die Beine nicht anheben. Flach lagern, Schräglage nur mit der ganzen Trage.' }],
   },
 
   {
@@ -590,7 +596,7 @@ export const CASES = [
       schmerz: 8,
       haut: 'blass',
       bodycheck: 'Rechtes Bein verkürzt und außenrotiert (Verdacht auf Schenkelhalsfraktur), Durchblutung, Motorik, Sensibilität erhalten.',
-      anamnese: 'S: Hüftschmerz · A: keine · M: Blutverdünner, Blutdrucktabletten · P: Vorhofflimmern, Bluthochdruck · L: Mittagessen · E: über ein Kabel gestolpert · R: Blutverdünnung',
+      anamnese: 'S: Hüftschmerz · A: keine · M: Blutverdünner, Blutdrucktabletten · P: Vorhofflimmern, Bluthochdruck · L: Mittagessen · E: über ein Kabel gestolpert',
       ekg: 'absolute Arrhythmie (Vorhofflimmern), Frequenz 98/min',
     },
     start: 'a',
@@ -614,7 +620,7 @@ export const CASES = [
     },
     effekte: {},
     kritisch: [{ any: ['waerme'], phase: 1, label: 'Wärmeerhalt' }],
-    schaedlich: [],
+    schaedlich: [{ m: 'schocklage', hint: 'Bei hüftnaher Fraktur die Beine nicht anheben.' }],
   },
 
   {
@@ -624,7 +630,7 @@ export const CASES = [
     sk: 'II',
     kontext: ['manv', 'sandienst'],
     lernziel: 'Verlaufskontrolle: Ein zunächst stabiler Patient verschlechtert sich. Nachsichtung und rechtzeitiger Transport.',
-    hinweis: 'Verschlechtert sich unabhängig von den Maßnahmen ab Phase 3 (Hirnblutung). Gute Lösung: Transport bis Ende Phase 2 oder Nachsichtung und Seitenlage, sobald er eintrübt.',
+    hinweis: 'Verschlechtert sich unabhängig von den Maßnahmen ab Phase 3 (Hirnblutung). Gute Lösung: Transport bis Ende Phase 2 oder Nachsichtung und Atemweg sichern, sobald er eintrübt. Solange er wach ist: flach oder Kopf-Schulter-Bereich leicht erhöht.',
     befund: {
       bild: 'Mann, ca. 30 Jahre, sitzt an eine Wand gelehnt, Platzwunde an der Schläfe, wirkt benommen.',
       aeusserung: 'Mir ist schwindelig … war kurz weg, glaub ich. Mir ist schlecht.',
@@ -634,7 +640,7 @@ export const CASES = [
       rr: '140/85',
       gcs: 14,
       bodycheck: 'Platzwunde rechte Schläfe mit Schwellung, Übelkeit, keine weiteren Verletzungen.',
-      anamnese: 'S: Kopfschmerz, Übelkeit, Erinnerungslücke · A: keine · M: keine · P: gesund · L: 2 Bier · E: Metallstange gegen den Kopf · R: kurz bewusstlos',
+      anamnese: 'S: Kopfschmerz, Übelkeit, Erinnerungslücke · A: keine · M: keine · P: gesund · L: 2 Bier · E: Metallstange gegen den Kopf, danach kurz bewusstlos',
     },
     start: 'a',
     zustaende: {
@@ -648,10 +654,10 @@ export const CASES = [
         sofort: { ssl: { bild: 'Mann, ca. 30, liegt schläfrig in stabiler Seitenlage, reagiert nur auf lautes Ansprechen.' } },
         sk: 'I',
         befund: { bild: 'Mann, ca. 30, liegt schläfrig da, reagiert nur auf lautes Ansprechen.', aeusserung: '(murmelt)', puls: 54, rr: '175/95', avpu: 'V', gcs: 10, befehle: false, pupillen: 'rechts weiter als links, träge' },
-        rules: [{ when: ['ssl', 'o2'], then: 'd_kritisch' }, { when: ['ssl'], then: 'd_kritisch' }],
+        rules: [{ when: ['ssl|hws|guedel|atemwege'], then: 'd_kritisch' }],
         else: 'd_aspiration',
       },
-      d_kritisch: { sk: 'I', befund: { bild: 'Mann, ca. 30, in Seitenlage, reagiert nur auf Schmerzreiz.', aeusserung: '', af: 10, spo2: 94, puls: 50, rr: '185/100', avpu: 'P', gcs: 7, befehle: false, pupillen: 'rechts weit, kaum lichtreagibel' } },
+      d_kritisch: { sk: 'I', befund: { bild: 'Mann, ca. 30, reagiert nur auf Schmerzreiz, die Atemwege sind frei.', aeusserung: '', af: 10, spo2: 94, puls: 50, rr: '185/100', avpu: 'P', gcs: 7, befehle: false, pupillen: 'rechts weit, kaum lichtreagibel' } },
       d_aspiration: {
         sofort: { ssl: { bild: 'Mann, ca. 30, bewusstlos in stabiler Seitenlage, Erbrochenes läuft ab.' } },
         sk: 'I',
@@ -666,7 +672,7 @@ export const CASES = [
       { any: ['transport'], phase: 2, label: 'Transport vor der Verschlechterung' },
       { any: ['bewusstsein', 'pupillen'], phase: 3, label: 'Verlaufskontrolle Bewusstsein' },
     ],
-    schaedlich: [{ m: 'trinken', hint: 'Übelkeit und Bewusstseinsstörung: nichts zu trinken geben.' }],
+    schaedlich: [{ m: 'trinken', hint: 'Übelkeit und Bewusstseinsstörung: nichts zu trinken geben.' }, { m: 'schocklage', hint: 'Schocklage bei Schädel-Hirn-Trauma steigert den Hirndruck.' }],
   },
 
   {
@@ -675,7 +681,7 @@ export const CASES = [
     kategorie: 'Internistisch',
     sk: 'II',
     kontext: ['sandienst', 'manv'],
-    lernziel: 'Bewusstseinsstörung: immer BZ messen. Glukose oral nur bei erhaltenem Schluckreflex.',
+    lernziel: 'Bewusstseinsstörung: immer BZ messen. Traubenzucker nur, solange er wach ist und sicher schluckt.',
     hinweis: 'Mit Glukose in Phase 1 schnelle Besserung (grün). Ohne wird er bewusstlos; dann ist orale Glukose ein Fehler (Aspiration).',
     befund: {
       bild: 'Mann, ca. 40 Jahre, sitzt auf einer Bierbank, schwitzt stark, zittert und wirkt abwesend.',
@@ -688,7 +694,7 @@ export const CASES = [
       bz: 42,
       haut: 'blass, kaltschweißig',
       bodycheck: 'Keine Verletzungen. Insulinpen in der Hosentasche, Diabetikerausweis im Geldbeutel.',
-      anamnese: 'S: Zittern, Schwitzen · A: keine · M: Insulin · P: Diabetes Typ 1 · L: Frühstück, Mittagessen ausgelassen · E: viel getanzt · R: Diabetes',
+      anamnese: 'S: Zittern, Schwitzen · A: keine · M: Insulin · P: Diabetes Typ 1 · L: Frühstück, Mittagessen ausgelassen · E: viel getanzt',
     },
     start: 'a',
     zustaende: {
@@ -726,7 +732,7 @@ export const CASES = [
     kategorie: 'Internistisch',
     sk: 'II',
     kontext: ['sandienst', 'manv'],
-    lernziel: 'Atemnot: atemerleichternde Haltung, eigenes Notfallspray, Sauerstoff, beruhigen.',
+    lernziel: 'Atemnot: Oberkörper hoch, eigenes Notfallspray, Atemanweisungen mit Lippenbremse, Sauerstoff.',
     hinweis: 'Mit Notfallspray und Lagerung in Phase 1 deutliche Besserung. Ohne Maßnahmen wird sie rot (AF > 30).',
     befund: {
       bild: 'Junge Frau, ca. 18 Jahre, sitzt vornübergebeugt und stützt die Arme auf die Knie, atmet hörbar pfeifend aus.',
@@ -739,13 +745,13 @@ export const CASES = [
       rr: '130/80',
       haut: 'blass',
       auskultation: 'Giemen und Brummen beidseits',
-      anamnese: 'S: Atemnot · A: Hausstaub · M: Notfallspray, Cortisonspray · P: Asthma · L: Cola · E: Nebelmaschine, Aufregung · R: keine',
+      anamnese: 'S: Atemnot · A: Hausstaub · M: Notfallspray, Cortisonspray · P: Asthma · L: Cola · E: Nebelmaschine, Aufregung',
     },
     start: 'a',
     zustaende: {
       a: { sofort: { eigenmed: { aeusserung: '(atmet das Spray tief ein) Moment … gleich …' } }, sk: 'II', rules: [{ when: ['eigenmed', 'okh|lagerung'], then: 'b_besser' }, { when: ['eigenmed|o2'], then: 'b_teil' }], else: 'b_schlechter' },
       b_besser: { sk: 'III', befund: { bild: 'Junge Frau, ca. 18, sitzt aufrecht, atmet ruhiger.', aeusserung: 'Geht wieder … danke.', gehfaehig: true, atmung: 'leicht verlängerte Ausatmung', af: 20, spo2: 95, puls: 100, auskultation: 'leises Giemen' } },
-      b_teil: { sk: 'II', befund: { aeusserung: 'Bisschen … besser.', af: 24, spo2: 93, puls: 108 }, rules: [{ when: ['okh|lagerung', 'eigenmed|betreuung'], then: 'b_besser' }] },
+      b_teil: { sk: 'II', befund: { aeusserung: 'Bisschen … besser.', af: 24, spo2: 93, puls: 108 }, rules: [{ when: ['okh|lagerung', 'eigenmed|betreuung|atemanweisung'], then: 'b_besser' }] },
       b_schlechter: {
         sk: 'I',
         befund: { aeusserung: '(kann nur einzelne Worte sprechen)', af: 34, spo2: 87, puls: 130, haut: 'blass, Lippen bläulich' },
@@ -761,7 +767,11 @@ export const CASES = [
       tot: { dead: true, sk: 'ex', befund: { bild: 'Junge Frau, ca. 18, liegt reglos.' } },
     },
     effekte: {},
-    kritisch: [{ any: ['eigenmed'], phase: 1, label: 'Notfallspray (Eigenmedikation)' }],
+    kritisch: [
+      { any: ['okh'], phase: 1, label: 'Oberkörper hoch' },
+      { any: ['eigenmed'], phase: 1, label: 'Notfallspray (Eigenmedikation)' },
+      { any: ['o2'], phase: 1, label: 'Sauerstoff (SpO₂ 91 %)' },
+    ],
     schaedlich: [{ m: 'schocklage', hint: 'Bei Atemnot nicht flach lagern.' }],
   },
 
@@ -771,8 +781,8 @@ export const CASES = [
     kategorie: 'Internistisch',
     sk: 'II',
     kontext: ['sandienst'],
-    lernziel: 'Akutes Koronarsyndrom: Oberkörper hoch, beruhigen, früher Transport; bei Kammerflimmern HLW + AED.',
-    hinweis: 'Ohne Transport bekommt er Kammerflimmern (gut versorgt in Phase 4, schlecht versorgt in Phase 3). Mit HLW + AED kehrt der Kreislauf zurück.',
+    lernziel: 'Akutes Koronarsyndrom: Oberkörper hoch, beruhigen, nicht selbst gehen lassen, früher Transport; bei Kreislaufstillstand HLW + AED.',
+    hinweis: 'Ohne Transport bekommt er Kammerflimmern (gut versorgt in Phase 4, schlecht versorgt in Phase 3). Mit HLW + AED kehrt der Kreislauf zurück. Sauerstoff nur bei verringerter SpO₂.',
     befund: {
       bild: 'Mann, ca. 60 Jahre, sitzt blass auf einem Stuhl im Festzelt, hält sich die Brust und schwitzt.',
       aeusserung: 'Es drückt so auf der Brust … zieht in den linken Arm.',
@@ -784,7 +794,7 @@ export const CASES = [
       haut: 'blass, kaltschweißig',
       schmerz: 7,
       ekg: 'Sinusrhythmus, ST-Hebungen in II, III, aVF',
-      anamnese: 'S: Brustdruck seit 20 min · A: keine · M: Blutdrucktabletten, Cholesterinsenker · P: Bluthochdruck, Raucher · L: Schweinebraten · E: in Ruhe begonnen · R: Vater hatte Herzinfarkt',
+      anamnese: 'S: Brustdruck seit 20 min · A: keine · M: Blutdrucktabletten, Cholesterinsenker · P: Bluthochdruck, Raucher, Vater hatte Herzinfarkt · L: Schweinebraten · E: in Ruhe begonnen',
     },
     start: 'a',
     zustaende: {
@@ -827,7 +837,7 @@ export const CASES = [
     kategorie: 'Internistisch',
     sk: 'II',
     kontext: ['sandienst'],
-    lernziel: 'Schlaganfall mit BE-FAST erkennen, Symptombeginn erfragen, Unterzuckerung ausschließen, zügiger Transport.',
+    lernziel: 'Schlaganfall mit dem FAST-Test erkennen, Symptombeginn erfragen, Oberkörper hoch, Unterzuckerung ausschließen, zügiger Transport.',
     hinweis: 'Vitalwerte bleiben stabil; das Zeitfenster für die Klinik läuft. Ohne Transport bis Ende Phase 2 verschlechtert sich die Neurologie.',
     befund: {
       bild: 'Frau, ca. 70 Jahre, sitzt auf einer Bank. Der rechte Mundwinkel hängt, der rechte Arm liegt schlaff im Schoß.',
@@ -838,20 +848,21 @@ export const CASES = [
       rr: '185/100',
       bz: 128,
       gcs: 14,
-      befast: 'B: Gleichgewicht gestört · E: unauffällig · F: rechter Mundwinkel hängt · A: rechter Arm sinkt ab · S: verwaschene Sprache · T: Beginn vor ca. 20 Minuten (Ehemann)',
-      anamnese: 'Ehemann: S: plötzliche Sprachstörung · A: keine · M: Blutdrucktabletten · P: Bluthochdruck, Vorhofflimmern · L: Kaffee · E: beim Zuhören der Band · R: Beginn genau bekannt',
+      befast: 'F: rechter Mundwinkel hängt · A: rechter Arm sinkt ab · S: verwaschene Sprache · T: Beginn vor ca. 20 Minuten (Ehemann)',
+      anamnese: 'Ehemann: S: plötzliche Sprachstörung · A: keine · M: Blutdrucktabletten · P: Bluthochdruck, Vorhofflimmern · L: Kaffee · E: beim Zuhören der Band',
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'II', rules: [{ when: ['befast', 'bz'], then: 'b' }], else: 'b_unklar' },
+      a: { sk: 'II', rules: [{ when: ['befast', 'okh'], then: 'b' }], else: 'b_unklar' },
       b: { sk: 'II', befund: {}, else: 'c_spaet' },
       b_unklar: { sk: 'II', befund: {}, else: 'c_spaet' },
       c_spaet: { sk: 'II', befund: { aeusserung: '(spricht nicht mehr, blickt ängstlich)', gcs: 12, rr: '195/105' } },
     },
     effekte: {},
     kritisch: [
-      { any: ['befast'], phase: 1, label: 'BE-FAST' },
-      { any: ['bz'], phase: 1, label: 'BZ-Messung (Unterzuckerung ausschließen)' },
+      { any: ['befast'], phase: 1, label: 'FAST-Test' },
+      { any: ['okh'], phase: 1, label: 'Oberkörper hoch' },
+      { any: ['bz'], phase: 1, label: 'BZ-Messung (wenn ausgebildet)' },
       { any: ['transport'], phase: 2, label: 'Zügiger Transport (Stroke Unit)' },
     ],
     schaedlich: [
@@ -866,42 +877,43 @@ export const CASES = [
     kategorie: 'Internistisch',
     sk: 'II',
     kontext: ['sandienst'],
-    lernziel: 'Hitzenotfall: aus der Sonne, kühlen, Flüssigkeit, Schocklage; Übergang zum Hitzschlag erkennen.',
-    hinweis: 'Mit Kühlung und Flüssigkeit/Schocklage in Phase 1 schnelle Besserung. Ohne entsteht ein Hitzschlag (rot).',
+    lernziel: 'Hitzeerschöpfung: blass und schweißnass bei fast normaler Temperatur. Schatten, trinken, bei Schockzeichen Beine hoch.',
+    hinweis: 'Mit Schatten und Trinken oder Schocklage in Phase 1 schnelle Besserung, sonst Volumenmangelschock (rot). Unterschied zum Hitzschlag (Fall E-7): dort hochrot, heiß, trocken und Oberkörper hoch.',
     befund: {
-      bild: 'Mann, ca. 25 Jahre, liegt in der prallen Sonne vor der Bühne, Gesicht gerötet, schwitzt stark.',
+      bild: 'Mann, ca. 25 Jahre, liegt in der prallen Sonne vor der Bühne, blass, schwitzt stark.',
       aeusserung: 'Mir ist so schwindelig … und schlecht …',
       gehfaehig: false,
       af: 24,
       puls: 122,
       rr: '100/60',
-      temp: 38.6,
-      haut: 'heiß, gerötet, schweißnass',
-      anamnese: 'S: Schwindel, Übelkeit · A: keine · M: keine · P: gesund · L: seit Mittag nur Bier · E: stundenlang in der Sonne · R: keine',
+      temp: 37.6,
+      rekap: 2.5,
+      haut: 'blass, kaltschweißig',
+      anamnese: 'S: Schwindel, Übelkeit · A: keine · M: keine · P: gesund · L: seit Mittag nur Bier · E: stundenlang in der Sonne',
     },
     start: 'a',
     zustaende: {
-      a: { sofort: { hitzekuehlung: { bild: 'Mann, ca. 25 Jahre, liegt im Schatten, feuchte Tücher auf Stirn und Armen, Gesicht gerötet.' } }, sk: 'II', rules: [{ when: ['hitzekuehlung', 'trinken|schocklage'], then: 'b_besser' }, { when: ['hitzekuehlung'], then: 'b_teil' }], else: 'b_schlechter' },
-      b_besser: { sk: 'III', befund: { bild: 'Mann, ca. 25, sitzt im Schatten.', aeusserung: 'Schon besser … darf ich noch was trinken?', gehfaehig: true, puls: 100, rr: '115/70', temp: 37.8, haut: 'warm, feucht' }, rules: [{ when: ['trinken'], then: 'c_gut' }] },
-      c_gut: { sk: 'III', befund: { bild: 'Mann, ca. 25, sitzt im Schatten.', aeusserung: 'Alles gut, ich trink jetzt mehr Wasser.', gehfaehig: true, puls: 88, rr: '120/75', temp: 37.3, haut: 'warm, trocken' } },
-      b_teil: { sofort: { hitzekuehlung: { bild: 'Mann, ca. 25 Jahre, liegt im Schatten, feuchte Tücher auf Stirn und Armen, Gesicht gerötet.' } }, sk: 'II', befund: { puls: 112, rr: '105/65', temp: 38.2 }, rules: [{ when: ['trinken|schocklage'], then: 'b_besser' }], else: 'b_schlechter' },
+      a: { sofort: { hitzekuehlung: { bild: 'Mann, ca. 25 Jahre, liegt im Schatten, blass, schwitzt stark.' } }, sk: 'II', rules: [{ when: ['hitzekuehlung', 'trinken|schocklage'], then: 'b_besser' }, { when: ['hitzekuehlung'], then: 'b_teil' }], else: 'b_schlechter' },
+      b_besser: { sk: 'III', befund: { bild: 'Mann, ca. 25, sitzt im Schatten.', aeusserung: 'Schon besser … darf ich noch was trinken?', gehfaehig: true, puls: 100, rr: '115/70', temp: 37.2, haut: 'warm, feucht' }, rules: [{ when: ['trinken'], then: 'c_gut' }] },
+      c_gut: { sk: 'III', befund: { bild: 'Mann, ca. 25, sitzt im Schatten.', aeusserung: 'Alles gut, ich trink jetzt mehr Wasser.', gehfaehig: true, puls: 88, rr: '120/75', temp: 37.0, haut: 'warm, trocken' } },
+      b_teil: { sofort: { hitzekuehlung: { bild: 'Mann, ca. 25 Jahre, liegt im Schatten, blass, schwitzt.' } }, sk: 'II', befund: { puls: 116, rr: '100/65', temp: 37.4 }, rules: [{ when: ['trinken|schocklage'], then: 'b_besser' }], else: 'b_schlechter' },
       b_schlechter: {
-        sofort: { hitzekuehlung: { bild: 'Mann, ca. 25, liegt im Schatten, wird gekühlt, wirkt verwirrt.' } },
+        sofort: { hitzekuehlung: { bild: 'Mann, ca. 25, liegt im Schatten, sehr blass, wirkt benommen.' } },
         sk: 'I',
-        befund: { bild: 'Mann, ca. 25, liegt in der Sonne, hat erbrochen, wirkt verwirrt.', aeusserung: 'Wo … wer seid ihr?', af: 28, puls: 135, rr: '90/55', temp: 39.8, gcs: 13, befehle: false, haut: 'heiß, gerötet, trocken' },
-        rules: [{ when: ['hitzekuehlung', 'schocklage|lagerung'], then: 'c_erholt' }],
-        else: 'c_hitzschlag',
+        befund: { bild: 'Mann, ca. 25, liegt in der Sonne, sehr blass, hat erbrochen, wirkt benommen.', aeusserung: '(leise) Mir ist schwarz vor Augen …', af: 28, puls: 140, radialis: false, rekap: 4, rr: '80/50', temp: 37.8, gcs: 14, haut: 'blass, kalt, schweißnass' },
+        rules: [{ when: ['hitzekuehlung', 'schocklage'], then: 'c_erholt' }],
+        else: 'c_schock',
       },
-      c_erholt: { sk: 'II', befund: { bild: 'Mann, ca. 25, liegt im Schatten.', aeusserung: 'Mir ist noch schwindelig …', af: 22, puls: 115, rr: '100/65', temp: 38.6, gcs: 14, befehle: true } },
-      c_hitzschlag: {
+      c_erholt: { sk: 'II', befund: { bild: 'Mann, ca. 25, liegt im Schatten.', aeusserung: 'Mir ist noch schwindelig …', af: 22, puls: 115, rr: '100/65', temp: 37.4 } },
+      c_schock: {
         sk: 'I',
-        befund: { bild: 'Mann, ca. 25, krampft kurz, reagiert dann nicht mehr richtig.', aeusserung: '', af: 30, puls: 145, radialis: false, rr: '80/45', temp: 40.8, avpu: 'P', gcs: 9, befehle: false, haut: 'heiß, trocken' },
-        rules: [{ when: ['hitzekuehlung', 'ssl'], then: 'c_erholt' }],
+        befund: { bild: 'Mann, ca. 25, liegt schlaff in der Sonne, reagiert kaum noch.', aeusserung: '', af: 30, spo2: 92, puls: 152, radialis: false, rekap: 5, rr: '65/40', temp: 38.0, avpu: 'P', gcs: 9, befehle: false, haut: 'grau-blass, kalt, schweißnass' },
+        rules: [{ when: ['hitzekuehlung', 'schocklage|ssl'], then: 'b_schlechter' }],
       },
     },
     effekte: {},
-    kritisch: [{ any: ['hitzekuehlung'], phase: 1, label: 'Kühlung' }],
-    schaedlich: [{ m: 'trinken', states: ['b_schlechter', 'c_hitzschlag'], hint: 'Bei Bewusstseinsstörung nichts zu trinken geben.' }],
+    kritisch: [{ any: ['hitzekuehlung'], phase: 1, label: 'Schatten und Kühlung' }],
+    schaedlich: [{ m: 'trinken', states: ['b_schlechter', 'c_schock'], hint: 'Bei Bewusstseinsstörung nichts zu trinken geben.' }],
   },
 
   {
@@ -918,16 +930,17 @@ export const CASES = [
       gehfaehig: false,
       af: 16,
       puls: 58,
+      rekap: 3,
       rr: '90/55',
       bz: 92,
       haut: 'blass, feucht',
-      anamnese: 'S: Schwindel · A: keine · M: Pille · P: niedriger Blutdruck · L: seit morgens nichts gegessen · E: langes Stehen in der Hitze · R: keine',
+      anamnese: 'S: Schwindel · A: keine · M: Pille · P: niedriger Blutdruck · L: seit morgens nichts gegessen · E: langes Stehen in der Hitze',
     },
     start: 'a',
     zustaende: {
       a: { sofort: { schocklage: { bild: 'Junge Frau, ca. 17 Jahre, liegt mit hochgelagerten Beinen am Boden, ist wach.', aeusserung: 'Oh, das hilft schon ein bisschen.' } }, sk: 'II', rules: [{ when: ['schocklage'], then: 'b_gut' }], else: 'b_gleich' },
-      b_gut: { sk: 'III', befund: { bild: 'Junge Frau, ca. 17, sitzt auf einer Decke.', aeusserung: 'Peinlich … geht wieder.', gehfaehig: true, puls: 72, rr: '110/70', haut: 'rosig' }, rules: [{ when: ['trinken'], then: 'c_gut' }] },
-      c_gut: { sk: 'III', befund: { bild: 'Junge Frau, ca. 17, sitzt und trinkt.', aeusserung: 'Danke, mir geht’s gut.', gehfaehig: true, puls: 74, rr: '115/70', haut: 'rosig' } },
+      b_gut: { sk: 'III', befund: { bild: 'Junge Frau, ca. 17, sitzt auf einer Decke.', aeusserung: 'Peinlich … geht wieder.', gehfaehig: true, puls: 72, rekap: 2, rr: '110/70', haut: 'rosig' }, rules: [{ when: ['trinken'], then: 'c_gut' }] },
+      c_gut: { sk: 'III', befund: { bild: 'Junge Frau, ca. 17, sitzt und trinkt.', aeusserung: 'Danke, mir geht’s gut.', gehfaehig: true, puls: 74, rekap: 1.5, rr: '115/70', haut: 'rosig' } },
       b_gleich: { sk: 'II', befund: { aeusserung: 'Wenn ich mich aufsetze, wird mir wieder schwindelig.' }, rules: [{ when: ['schocklage'], then: 'b_gut' }] },
     },
     effekte: {},
@@ -952,7 +965,7 @@ export const CASES = [
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'III', rules: [{ when: ['kuehlen', 'lagerung|schiene'], then: 'b_gut' }, { when: ['kuehlen'], then: 'b_gut' }], else: 'b_gleich' },
+      a: { sk: 'III', rules: [{ when: ['kuehlen'], then: 'b_gut' }], else: 'b_gleich' },
       b_gut: { sk: 'III', befund: { aeusserung: 'Mit dem Kühlen geht’s viel besser.', schmerz: 3 } },
       b_gleich: { sk: 'III', befund: { aeusserung: 'Der Knöchel wird immer dicker …', schmerz: 6, bodycheck: 'Zunehmende Schwellung am rechten Außenknöchel, Bluterguss.' }, rules: [{ when: ['kuehlen'], then: 'b_gut' }] },
     },
@@ -1015,21 +1028,21 @@ export const CASES = [
       rr: '150/90',
       schmerz: 3,
       bodycheck: 'Schürfwunden an beiden Handflächen und Knien, Prellung linker Unterarm.',
-      anamnese: 'S: Schmerzen Hände · A: keine · M: keine · P: gesund · L: Mittag · E: im Gedränge gestürzt · R: Tochter (8) seit dem Unglück nicht gesehen',
+      anamnese: 'S: Schmerzen Hände · A: keine · M: keine · P: gesund · L: Mittag · E: im Gedränge gestürzt, Tochter (8) seitdem nicht gesehen',
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'III', rules: [{ when: ['betreuung'], then: 'b_ruhig' }], else: 'b_panik' },
+      a: { sk: 'III', rules: [{ when: ['betreuung|atemanweisung'], then: 'b_ruhig' }], else: 'b_panik' },
       b_ruhig: { sk: 'III', befund: { aeusserung: 'Danke … sagen Sie mir Bescheid, wenn Sie meine Tochter sehen?', af: 18, puls: 92, rr: '135/85' } },
       b_panik: {
         sk: 'III',
         befund: { bild: 'Frau, ca. 45, sitzt am Boden, atmet hektisch, Hände verkrampft.', aeusserung: 'Meine Finger kribbeln … ich krieg keine Luft!', atmung: 'schnell, tief', af: 28, spo2: 99, puls: 118, haut: 'Hände in Pfötchenstellung' },
-        rules: [{ when: ['betreuung'], then: 'b_ruhig' }],
+        rules: [{ when: ['betreuung|atemanweisung|rueckatmung'], then: 'b_ruhig' }],
       },
     },
     effekte: {},
     kritisch: [],
-    schaedlich: [],
+    schaedlich: [{ m: 'o2', hint: 'Hyperventilation ist keine Mangelatmung: Sauerstoff ist nicht erforderlich.' }],
   },
 
   {
@@ -1050,7 +1063,7 @@ export const CASES = [
       temp: 36.0,
       gcs: 14,
       bodycheck: 'Platzwunde am Kinn, sonst keine Verletzungen.',
-      anamnese: 'S: — · A: — · M: — · P: — · L: seit dem Nachmittag etwa 10 Bier und Schnaps · E: gestürzt · R: —',
+      anamnese: 'S: — · A: — · M: — · P: — · L: seit dem Nachmittag etwa 10 Bier und Schnaps · E: gestürzt',
     },
     start: 'a',
     zustaende: {
@@ -1154,7 +1167,7 @@ export const CASES = [
     kategorie: 'Kind',
     sk: 'III',
     kontext: ['manv', 'sandienst'],
-    lernziel: 'Kleine Verbrennung kurz mit Wasser kühlen, steril abdecken; Kind betreuen, Eltern suchen lassen.',
+    lernziel: 'Kleine Verbrennung (unter 5 %) mit Wasser von etwa 20 °C kühlen, steril abdecken; Kind betreuen, Eltern suchen lassen.',
     hinweis: 'Gehört zu G03 (Mutter sucht ihre Tochter), wenn beide im Szenario sind.',
     befund: {
       bild: 'Mädchen, ca. 8 Jahre, weint und hält die rechte Hand. Hat an einen heißen Grill gefasst. Keine Eltern in Sicht.',
@@ -1193,7 +1206,7 @@ export const CASES = [
       rr: '120/75',
       schmerz: 3,
       bodycheck: 'Prellung rechte Hüfte, Bauch weich, keine Blutung.',
-      anamnese: 'S: Hüftschmerz, Angst · A: keine · M: Eisentabletten · P: Schwangerschaft 32. SSW · L: Mittag · E: im Gedränge gestürzt · R: keine Wehen',
+      anamnese: 'S: Hüftschmerz, Angst, keine Wehen · A: keine · M: Eisentabletten · P: Schwangerschaft 32. SSW · L: Mittag · E: im Gedränge gestürzt',
     },
     start: 'a',
     zustaende: {
@@ -1220,7 +1233,7 @@ export const CASES = [
     sk: 'III',
     kontext: ['manv'],
     lernziel: 'Gehfähige Leichtverletzte sammeln und regelmäßig nachsichten.',
-    hinweis: 'Stabil. Bodycheck zeigt die Gurtmarke.',
+    hinweis: 'Stabil. Die Ganzkörperuntersuchung zeigt die Gurtmarke.',
     befund: {
       bild: 'Mann, ca. 50 Jahre, Beifahrer, steht neben dem Fahrzeug und hält sich die Brust.',
       aeusserung: 'Der Gurt … beim Atmen sticht’s.',
@@ -1232,7 +1245,7 @@ export const CASES = [
     },
     start: 'a',
     zustaende: {
-      a: { sk: 'III', rules: [{ when: ['okh|lagerung'], then: 'b_gut' }], else: 'b_gleich' },
+      a: { sk: 'III', rules: [{ when: ['okh|seite|lagerung'], then: 'b_gut' }], else: 'b_gleich' },
       b_gut: { sk: 'III', befund: { aeusserung: 'Im Sitzen geht’s.', schmerz: 4 } },
       b_gleich: { sk: 'III', befund: { aeusserung: 'Wann darf ich nach Hause?', schmerz: 5 } },
     },
@@ -1256,7 +1269,7 @@ export const CASES = [
       rr: '145/90',
       schmerz: 3,
       bodycheck: 'Platzwunde an der Stirn, ca. 4 cm, sickernd blutend.',
-      anamnese: 'S: Kopfschmerz · A: keine · M: ASS (Blutverdünner) · P: Stent vor 2 Jahren · L: Mittag · E: gegen eine Stange gelaufen · R: Blutverdünner',
+      anamnese: 'S: Kopfschmerz · A: keine · M: ASS (Blutverdünner) · P: Stent vor 2 Jahren · L: Mittag · E: gegen eine Stange gelaufen',
     },
     start: 'a',
     zustaende: {
@@ -1303,6 +1316,8 @@ export const CASES = [
     kritisch: [],
     schaedlich: [{ m: 'hlw', hint: 'Im MANV keine Reanimation bei fehlender Atmung nach Freimachen der Atemwege – bindet dauerhaft Helfer.' }],
   },
+
+  ...LEITFADEN_CASES,
 ];
 
 export const CASE = Object.fromEntries(CASES.map((c) => [c.id, c]));

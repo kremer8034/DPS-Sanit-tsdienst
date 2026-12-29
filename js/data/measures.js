@@ -13,6 +13,7 @@ export const levelRank = (id) => LEVELS.findIndex((l) => l.id === id);
 
 export const CATEGORIES = [
   { id: 'sicht', name: 'Sichtung & Organisation' },
+  { id: 'erst', name: 'Sicherheit' },
   { id: 'diag', name: 'Untersuchen' },
   { id: 'atem', name: 'Atemweg & Atmung' },
   { id: 'kreis', name: 'Blutung & Kreislauf' },
@@ -21,19 +22,21 @@ export const CATEGORIES = [
   { id: 'erw', name: 'Erweiterte Maßnahmen' },
 ];
 
-// Ordnung der Maßnahmen am Patienten nach dem ABCDE-Schema.
+// Ordnung der Maßnahmen am Patienten: 1. Minute mit x (bedrohliche Blutung), dann ABCDE.
 // hint: worauf man achtet, auch wenn es dafür keine eigene Maßnahme gibt.
 export const ABCDE = [
+  { id: 'x', name: '1. Minute: x und Überblick', short: '1. Min.', hint: 'Sicherheit und Lage klar? Starke Blutung sofort stillen. Bewusstlos: Atemwege frei, höchstens 10 s Atemkontrolle, dann HLW oder Seitenlage. Trauma: HWS von Hand halten.' },
   { id: 'A', name: 'Atemweg', short: 'Atemweg', hint: 'Den Atemweg beurteilst du am Lagebild: Spricht der Patient? Schnarcht oder brodelt er?' },
   { id: 'B', name: 'Atmung und Beatmung', short: 'Atmung' },
-  { id: 'C', name: 'Kreislauf und Blutung', short: 'Kreislauf' },
+  { id: 'C', name: 'Kreislauf', short: 'Kreislauf' },
   { id: 'D', name: 'Bewusstsein und Neurologie', short: 'Neuro' },
   { id: 'E', name: 'Ganzer Körper, Wunden, Wärme, Lagerung', short: 'Weiteres' },
 ];
 const ABC_OF = {
-  A: ['atemwege', 'ssl', 'absaugen', 'guedel', 'stifneck'],
-  B: ['atmung', 'spo2', 'auskultation', 'okh', 'o2', 'beatmung', 'eigenmed'],
-  C: ['puls', 'rekap', 'rr', 'ekg', 'kompression', 'tourniquet', 'druckverband', 'hlw', 'aed', 'schocklage', 'beckenschlinge', 'ivzugang', 'infusion'],
+  x: ['eigenschutz', 'erstcheck', 'kompression', 'druckverband', 'tourniquet', 'atemwege', 'ssl', 'hlw', 'aed', 'hws'],
+  A: ['absaugen', 'guedel', 'bolus', 'stifneck'],
+  B: ['atmung', 'spo2', 'auskultation', 'okh', 'seite', 'atemanweisung', 'rueckatmung', 'o2', 'beatmung', 'eigenmed'],
+  C: ['puls', 'rekap', 'rr', 'ekg', 'schocklage', 'flachlage', 'schonhaltung', 'beinhoch', 'beintief', 'beckenschlinge', 'ivzugang', 'infusion'],
   D: ['bewusstsein', 'pupillen', 'bz', 'befast', 'glukose', 'betreuung'],
   E: ['bodycheck', 'schmerz', 'temp', 'anamnese', 'wundversorgung', 'brandwunde', 'wasserkuehlung', 'waerme', 'schiene', 'vakuum', 'lagerung', 'kuehlen', 'hitzekuehlung', 'trinken'],
 };
@@ -47,7 +50,7 @@ export const ITEMS = {
   rettungsdecke: { name: 'Rettungsdecke', type: 'material' },
   brandtuch: { name: 'Brandwundenverbandtuch', type: 'material' },
   kaeltepack: { name: 'Kältesofortkompresse', type: 'material' },
-  stifneck: { name: 'HWS-Immobilisationskragen', type: 'material' },
+  stifneck: { name: 'HWS-Stützkragen', type: 'material' },
   schiene: { name: 'Schiene (SAM / Vakuum)', type: 'material' },
   vakuummatratze: { name: 'Vakuummatratze', type: 'material' },
   beckenschlinge: { name: 'Beckenschlinge', type: 'material' },
@@ -104,8 +107,12 @@ export const MEASURES = [
   { id: 'triage', cat: 'sicht', name: 'Sichtungskategorie festlegen (Anhängekarte)', dur: 30, level: 'sanh', material: { anhaengekarte: 1 }, special: 'triage' },
   { id: 'transport', cat: 'sicht', name: 'Übergabe an Rettungsmittel (Abtransport)', dur: 120, level: 'sanh', special: 'transport' },
 
+  // Sicherheit
+  { id: 'eigenschutz', cat: 'erst', name: 'Gefahr beseitigen (Strom aus, Abstand, Polizei)', dur: 20, level: 'sanh' },
+
   // Untersuchen
-  { id: 'bewusstsein', cat: 'diag', name: 'Bewusstsein prüfen (AVPU / GCS)', dur: 20, level: 'sanh', reveals: ['avpu', 'gcs', 'befehle'] },
+  { id: 'erstcheck', cat: 'diag', name: '1. Minute: Ansprache, Atmung, Haut, Puls, Rekap, Trauma-Check', dur: 60, level: 'sanh', reveals: ['avpu', 'atmung', 'haut', 'radialis', 'rekap', 'traumacheck'] },
+  { id: 'bewusstsein', cat: 'diag', name: 'Bewusstsein prüfen (WASB, GCS, orientiert?)', dur: 20, level: 'sanh', reveals: ['avpu', 'orient', 'gcs', 'befehle'] },
   { id: 'atmung', cat: 'diag', name: 'Atmung prüfen, AF zählen', dur: 30, level: 'sanh', reveals: ['atmung', 'af'] },
   { id: 'puls', cat: 'diag', name: 'Puls tasten', dur: 30, level: 'sanh', reveals: ['puls', 'radialis'] },
   { id: 'rekap', cat: 'diag', name: 'Rekapillarisierungszeit', dur: 10, level: 'sanh', reveals: ['rekap'] },
@@ -114,15 +121,18 @@ export const MEASURES = [
   { id: 'bz', cat: 'diag', name: 'Blutzucker messen', dur: 60, level: 'san', material: { bzstreifen: 1 }, reveals: ['bz'] },
   { id: 'temp', cat: 'diag', name: 'Temperatur messen', dur: 30, level: 'san', reveals: ['temp'] },
   { id: 'pupillen', cat: 'diag', name: 'Pupillen prüfen', dur: 15, level: 'san', reveals: ['pupillen'] },
-  { id: 'bodycheck', cat: 'diag', name: 'Bodycheck (Kopf bis Fuß)', dur: 90, level: 'sanh', reveals: ['bodycheck', 'haut'] },
+  { id: 'bodycheck', cat: 'diag', name: 'Ganzkörperuntersuchung (Kopf bis Fuß, DMS)', dur: 90, level: 'sanh', reveals: ['bodycheck', 'haut'] },
   { id: 'schmerz', cat: 'diag', name: 'Schmerzstärke erfragen (NRS)', dur: 15, level: 'sanh', reveals: ['schmerz'] },
-  { id: 'anamnese', cat: 'diag', name: 'Anamnese (SAMPLER)', dur: 90, level: 'sanh', reveals: ['anamnese'] },
-  { id: 'befast', cat: 'diag', name: 'Schlaganfall-Test (BE-FAST)', dur: 45, level: 'san', reveals: ['befast'] },
+  { id: 'anamnese', cat: 'diag', name: 'Anamnese (SAMPLE)', dur: 90, level: 'sanh', reveals: ['anamnese'] },
+  { id: 'befast', cat: 'diag', name: 'Schlaganfall-Test (FAST)', dur: 45, level: 'san', reveals: ['befast'] },
   { id: 'ekg', cat: 'diag', name: 'EKG ableiten', dur: 90, level: 'rs', reveals: ['ekg'] },
   { id: 'auskultation', cat: 'diag', name: 'Lunge abhören', dur: 30, level: 'rs', reveals: ['auskultation'] },
 
   // Atemweg & Atmung
   { id: 'atemwege', cat: 'atem', name: 'Atemwege freimachen (Kopf überstrecken / Esmarch)', dur: 15, level: 'sanh' },
+  { id: 'bolus', cat: 'atem', name: 'Fremdkörper lösen (5 Rückenschläge, 5 Oberbauchkompressionen)', dur: 30, level: 'sanh' },
+  { id: 'atemanweisung', cat: 'atem', name: 'Atemanweisungen (ruhig ausatmen, Lippenbremse)', dur: 60, level: 'sanh' },
+  { id: 'rueckatmung', cat: 'atem', name: 'Rückatmung bei Hyperventilation (mit Erklärung)', dur: 60, level: 'sanh' },
   { id: 'ssl', cat: 'atem', name: 'Stabile Seitenlage', dur: 45, level: 'sanh', sicht: 'stabile Seitenlage', lage: true },
   { id: 'absaugen', cat: 'atem', name: 'Absaugen', dur: 30, level: 'san' },
   { id: 'guedel', cat: 'atem', name: 'Guedel-Tubus einlegen', dur: 30, level: 'san', material: { guedel: 1 }, sicht: 'Guedel-Tubus' },
@@ -141,18 +151,24 @@ export const MEASURES = [
 
   // Lagerung & Ruhigstellung
   { id: 'okh', cat: 'lage', name: 'Oberkörperhochlagerung', dur: 30, level: 'sanh', sicht: 'Oberkörper hochgelagert', lage: true },
-  { id: 'lagerung', cat: 'lage', name: 'Lagerung nach Zustand (Schonhaltung, Linksseitenlage …)', dur: 30, level: 'sanh', sicht: 'nach Zustand gelagert', lage: true },
-  { id: 'stifneck', cat: 'lage', name: 'HWS-Immobilisation', dur: 60, level: 'san', material: { stifneck: 1 }, sicht: 'HWS-Kragen' },
+  { id: 'seite', cat: 'lage', name: 'Auf die verletzte Seite lagern (Brustkorb)', dur: 30, level: 'sanh', sicht: 'liegt auf der verletzten Seite', lage: true },
+  { id: 'flachlage', cat: 'lage', name: 'Flach lagern, möglichst nicht bewegen', dur: 20, level: 'sanh', sicht: 'flach gelagert', lage: true },
+  { id: 'schonhaltung', cat: 'lage', name: 'Schonhaltung mit angezogenen Beinen (Knierolle)', dur: 30, level: 'sanh', sicht: 'Schonhaltung, Beine angezogen', lage: true },
+  { id: 'beinhoch', cat: 'lage', name: 'Bein oder Arm hoch lagern und polstern', dur: 30, level: 'sanh', sicht: 'Bein/Arm hoch gelagert', lage: true },
+  { id: 'beintief', cat: 'lage', name: 'Bein oder Arm tief lagern und polstern', dur: 30, level: 'sanh', sicht: 'Bein/Arm tief gelagert', lage: true },
+  { id: 'lagerung', cat: 'lage', name: 'Andere passende Lagerung (Linksseitenlage, Kopf nach vorn, nach Wunsch)', dur: 30, level: 'sanh', sicht: 'nach Zustand gelagert', lage: true },
+  { id: 'hws', cat: 'lage', name: 'HWS von Hand halten, Atmung überwachen', dur: 10, level: 'sanh', ongoing: true, bindsHelper: true, endedBy: ['stifneck'], sicht: 'jemand hält den Kopf' },
+  { id: 'stifneck', cat: 'lage', name: 'HWS-Stützkragen anlegen', dur: 60, helpers: 2, level: 'san', material: { stifneck: 1 }, sicht: 'HWS-Stützkragen' },
   { id: 'schiene', cat: 'lage', name: 'Extremität schienen', dur: 120, level: 'sanh', material: { schiene: 1 }, sicht: 'Schiene' },
   { id: 'vakuum', cat: 'lage', name: 'Vakuummatratze', dur: 270, helpers: 2, level: 'san', material: { vakuummatratze: 1 }, sicht: 'Vakuummatratze' },
   { id: 'kuehlen', cat: 'lage', name: 'Kühlen (Kältekompresse)', dur: 30, level: 'sanh', material: { kaeltepack: 1 }, sicht: 'Kältekompresse' },
 
   // Wunden, Betreuung, Sonstiges
   { id: 'wundversorgung', cat: 'wund', name: 'Wunde steril abdecken / verbinden', dur: 60, level: 'sanh', material: { wundauflage: 1 }, sicht: 'Wundverband' },
-  { id: 'wasserkuehlung', cat: 'wund', name: 'Mit Wasser kühlen (nur kleinflächig, kurz)', dur: 60, level: 'sanh' },
-  { id: 'brandwunde', cat: 'wund', name: 'Brandwunde steril abdecken', dur: 60, level: 'sanh', material: { brandtuch: 1 }, sicht: 'Brandwundenverband' },
-  { id: 'betreuung', cat: 'wund', name: 'Psychische Betreuung (beruhigen, Atemanleitung)', dur: 60, level: 'sanh' },
-  { id: 'hitzekuehlung', cat: 'wund', name: 'Hitzepatient kühlen (Schatten, Kleidung öffnen, feuchte Tücher)', dur: 60, level: 'sanh' },
+  { id: 'wasserkuehlung', cat: 'wund', name: 'Mit Wasser kühlen (nur unter 5 %, ca. 20 °C)', dur: 60, level: 'sanh' },
+  { id: 'brandwunde', cat: 'wund', name: 'Brandwunde locker keimfrei abdecken', dur: 60, level: 'sanh', material: { brandtuch: 1 }, sicht: 'Brandwundenverband' },
+  { id: 'betreuung', cat: 'wund', name: 'Betreuen und beruhigen', dur: 60, level: 'sanh' },
+  { id: 'hitzekuehlung', cat: 'wund', name: 'In den Schatten, Kleidung öffnen, kühlen (feuchte Tücher)', dur: 60, level: 'sanh' },
   { id: 'trinken', cat: 'wund', name: 'Zu trinken geben', dur: 30, level: 'sanh', material: { wasser: 1 } },
   { id: 'glukose', cat: 'wund', name: 'Glukose oral geben', dur: 30, level: 'san', material: { glukose: 1 } },
   { id: 'eigenmed', cat: 'wund', name: 'Bei Eigenmedikation unterstützen (Spray, Autoinjektor)', dur: 45, level: 'sanh' },
@@ -179,7 +195,8 @@ export const SK_RANK = { III: 1, II: 2, I: 3, IV: 0, ex: -1 };
 
 // Befunde: Reihenfolge und Darstellung.
 export const FINDINGS = [
-  { k: 'avpu', label: 'Bewusstsein', fmt: (v) => ({ A: 'A – wach', V: 'V – reagiert auf Ansprache', P: 'P – reagiert auf Schmerz', U: 'U – reaktionslos' })[v] || v },
+  { k: 'avpu', label: 'Bewusstsein', fmt: (v) => ({ A: 'W – wach', V: 'A – reagiert auf Ansprache', P: 'S – reagiert auf Schmerzreiz', U: 'B – bewusstlos' })[v] || v },
+  { k: 'orient', label: 'Vierfach orientiert' },
   { k: 'gcs', label: 'GCS' },
   { k: 'befehle', label: 'Befolgt Aufforderungen', fmt: (v) => (v ? 'ja' : 'nein') },
   { k: 'atmung', label: 'Atmung' },
@@ -194,9 +211,10 @@ export const FINDINGS = [
   { k: 'pupillen', label: 'Pupillen' },
   { k: 'schmerz', label: 'Schmerz (NRS)', unit: '/10' },
   { k: 'haut', label: 'Haut' },
-  { k: 'bodycheck', label: 'Bodycheck', long: true },
+  { k: 'traumacheck', label: 'Trauma-Check', long: true },
+  { k: 'bodycheck', label: 'Ganzkörperuntersuchung', long: true },
   { k: 'anamnese', label: 'Anamnese', long: true },
-  { k: 'befast', label: 'BE-FAST', long: true },
+  { k: 'befast', label: 'FAST', long: true },
   { k: 'ekg', label: 'EKG', long: true },
   { k: 'auskultation', label: 'Lunge', long: true },
 ];
@@ -223,6 +241,7 @@ export const DEFAULT_FINDINGS = {
   rekap: 1.5,
   rr: '125/80',
   avpu: 'A',
+  orient: null, // ohne Angabe ergibt es sich aus avpu und gcs (engine.js)
   gcs: 15,
   befehle: true,
   bz: 105,
@@ -230,6 +249,7 @@ export const DEFAULT_FINDINGS = {
   pupillen: 'mittelweit, isokor, prompt lichtreagibel',
   schmerz: 0,
   haut: 'rosig, warm, trocken',
+  traumacheck: 'Bauch, Becken und Oberschenkel unauffällig',
   bodycheck: 'keine weiteren Auffälligkeiten',
   anamnese: 'keine Vorerkrankungen, keine Medikamente, keine Allergien',
   befast: 'unauffällig',

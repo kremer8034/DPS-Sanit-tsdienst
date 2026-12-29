@@ -39,7 +39,7 @@ export function viewHome() {
         : ''
     }
     <section class="row"><button class="btn" data-act="go" data-view="help">Anleitung</button>${preview ? '' : `<button class="btn" data-act="sheet" data-type="beamer">${icon.screen} Beamer-Ansicht öffnen</button><button class="btn" data-act="library">Fallbibliothek</button>`}</section>
-    <p class="muted small">Alle Fälle sind Übungsfälle. Vor dem Einsatz von der Ausbildungsleitung bzw. ärztlich prüfen lassen.</p>
+    <p class="muted small"><b>Nur für den Dienstgebrauch.</b> Alle Fälle sind Übungsfälle. Vor dem Einsatz von der Ausbildungsleitung bzw. ärztlich prüfen lassen.</p>
   </main>`;
 }
 

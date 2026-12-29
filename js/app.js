@@ -1,7 +1,7 @@
 // Einstieg: Ansichten, Taktgeber, Aktionen.
 import { S, onRender, render, toast } from './ui/state.js';
 import { esc, fmt, fmtLeft } from './ui/h.js';
-import { viewRun, runSheet, mstartHelp, rulesHelp, isLive } from './ui/views-run.js';
+import { viewRun, runSheet, mstartHelp, rulesHelp, schemeHelp, isLive } from './ui/views-run.js';
 import { viewHome, viewSolo, viewJoin, soloForm } from './ui/views-setup.js';
 import { viewLeadSetup, leadForm, ensurePlan, lageOf } from './ui/views-wizard.js';
 import { viewLead, viewKarten, leadPatientSheet, joinUrl } from './ui/views-lead.js';
@@ -92,7 +92,7 @@ function sheetHtml() {
   if (!s) return '';
   let inner;
   if (s.type === 'mstart') inner = mstartHelp();
-  else if (s.type === 'rules') inner = rulesHelp();
+  else if (s.type === 'rules') inner = rulesHelp() + schemeHelp();
   else if (s.type === 'case') inner = s.html;
   else if (s.type === 'leadPat') inner = leadPatientSheet(s.p);
   else if (s.type === 'scan') inner = `<h2>QR-Code scannen</h2><video id="scanvideo" playsinline muted></video><p class="muted small" id="scanmsg">Kamera wird gestartet …</p>`;
@@ -885,7 +885,7 @@ app.addEventListener('change', (ev) => {
     }
     render();
   } else if (kind === 'lib') {
-    (S.form.lib ||= { sk: 'alle', kontext: 'alle' })[el.name] = el.value;
+    (S.form.lib ||= { sk: 'alle', kontext: 'alle', quelle: 'alle' })[el.name] = el.value;
     render();
   } else if (kind === 'cards') {
     S.cards = clamp(el.value, 1, 60, 16);
